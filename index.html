@@ -1334,8 +1334,14 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
+  var CAL = { sx: 1, sz: 1, ox: 0, oz: 0 };
+  try {
+    var saved = JSON.parse(localStorage.getItem('lmCal') || 'null');
+    if (saved && typeof saved.sx === 'number') { CAL = saved; }
+  } catch (e) {}
+
   function toLatLng(x, z) {
-    return L.latLng(z, x);
+    return L.latLng(z * CAL.sz + CAL.oz, x * CAL.sx + CAL.ox);
   }
 
   function showLightbox(src, title) {
@@ -1353,6 +1359,14 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     document.body.appendChild(ov);
   }
 
+  var prefetched = {};
+  function prefetch(src) {
+    if (!src || prefetched[src]) { return; }
+    prefetched[src] = true;
+    var im = new Image();
+    im.src = src;
+  }
+
   function buildPopup(item) {
     var gx = Math.round(item.x);
     var gz = Math.round(item.z);
@@ -1365,7 +1379,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     if (item.i) {
       var img = document.createElement('img');
       img.src = item.i;
-      img.loading = 'lazy';
+      img.decoding = 'async';
       img.style.cssText = 'width:100%;height:160px;object-fit:contain;padding:6px;box-sizing:border-box;display:block;cursor:zoom-in;background:#111827;';
       img.onclick = function () { showLightbox(item.i, item.t + ' — ' + gx + ' / ' + gz); };
       card.appendChild(img);
@@ -1403,7 +1417,15 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   var renderer = L.canvas({ padding: 0.25 });
   var layer = L.layerGroup();
+  var markers = [];
   var loaded = false;
+
+  function reposition() {
+    for (var k = 0; k < markers.length; k++) {
+      markers[k].m.setLatLng(toLatLng(markers[k].item.x, markers[k].item.z));
+    }
+    try { localStorage.setItem('lmCal', JSON.stringify(CAL)); } catch (e) {}
+  }
 
   function loadLandmarks() {
     if (loaded) { return; }
@@ -1412,6 +1434,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         list.forEach(function (item) {
+          if (item.i) { prefetch(item.i); }
           var hasImg = Boolean(item.i);
           var m = L.circleMarker(toLatLng(item.x, item.z), {
             renderer: renderer,
@@ -1429,6 +1452,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
               .openOn(map);
           });
           m.addTo(layer);
+          markers.push({ m: m, item: item });
         });
         syncVisibility();
       })
@@ -1443,6 +1467,56 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       map.removeLayer(layer);
     }
   }
+
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;background:rgba(20,22,28,.9);color:#e5e7eb;padding:8px 10px;border-radius:8px;font:11px/1.4 system-ui,sans-serif;display:grid;grid-template-columns:auto 76px auto;gap:4px 6px;align-items:center;';
+  L.DomEvent.disableClickPropagation(box);
+  L.DomEvent.disableScrollPropagation(box);
+
+  function addRow(label, key, step) {
+    var l = document.createElement('span');
+    l.textContent = label;
+    var inp = document.createElement('input');
+    inp.type = 'number';
+    inp.step = String(step);
+    inp.value = String(CAL[key]);
+    inp.style.cssText = 'width:76px;background:#111827;color:#fff;border:1px solid #374151;border-radius:4px;padding:2px 4px;font-size:11px;';
+    inp.oninput = function () {
+      var v = parseFloat(inp.value);
+      if (!isNaN(v)) { CAL[key] = v; reposition(); }
+    };
+    var rst = document.createElement('button');
+    rst.type = 'button';
+    rst.textContent = '0/1';
+    rst.style.cssText = 'background:#374151;color:#fff;border:0;border-radius:4px;padding:2px 5px;cursor:pointer;font-size:10px;';
+    rst.onclick = function () {
+      CAL[key] = (key === 'sx' || key === 'sz') ? 1 : 0;
+      inp.value = String(CAL[key]);
+      reposition();
+    };
+    box.appendChild(l);
+    box.appendChild(inp);
+    box.appendChild(rst);
+  }
+
+  addRow('scaleX', 'sx', 0.002);
+  addRow('scaleZ', 'sz', 0.002);
+  addRow('offX', 'ox', 25);
+  addRow('offZ', 'oz', 25);
+
+  var cp = document.createElement('button');
+  cp.type = 'button';
+  cp.textContent = 'Копировать CAL';
+  cp.style.cssText = 'grid-column:1 / -1;margin-top:2px;background:#2563eb;color:#fff;border:0;border-radius:4px;padding:4px 6px;cursor:pointer;font-size:11px;';
+  cp.onclick = function () {
+    var s = JSON.stringify(CAL);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).catch(function () {});
+    }
+    cp.textContent = s;
+  };
+  box.appendChild(cp);
+  document.body.appendChild(box);
 
   map.on('zoomend', syncVisibility);
   syncVisibility();
