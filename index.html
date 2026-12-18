@@ -1427,6 +1427,75 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     try { localStorage.setItem('lmCal', JSON.stringify(CAL)); } catch (e) {}
   }
 
+  var pickStep = 0;
+  var p1 = null;
+  var p2 = null;
+
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;background:rgba(20,22,28,.92);color:#e5e7eb;padding:8px 10px;border-radius:8px;font:12px/1.4 system-ui,sans-serif;max-width:270px;display:flex;flex-direction:column;gap:6px;';
+  L.DomEvent.disableClickPropagation(box);
+  L.DomEvent.disableScrollPropagation(box);
+
+  var statusEl = document.createElement('div');
+  statusEl.textContent = 'Нажми «Старт», затем выбери 2 пары: точка → её реальная крыша';
+
+  var startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.textContent = 'Старт (2 точки)';
+  startBtn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:5px;padding:5px 8px;cursor:pointer;';
+
+  var copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.textContent = 'Копировать CAL';
+  copyBtn.style.cssText = 'background:#374151;color:#fff;border:0;border-radius:5px;padding:5px 8px;cursor:pointer;';
+
+  startBtn.onclick = function () {
+    pickStep = 1;
+    p1 = null;
+    p2 = null;
+    statusEl.textContent = '1/4: Кликни по точке здания на ЮГЕ/ЗАПАДЕ';
+  };
+
+  copyBtn.onclick = function () {
+    var s = JSON.stringify(CAL);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).catch(function () {});
+    }
+    statusEl.textContent = s;
+  };
+
+  map.on('click', function (ev) {
+    if (pickStep === 2 && p1) {
+      L.DomEvent.stopPropagation(ev);
+      p1.lat = ev.latlng.lat;
+      p1.lng = ev.latlng.lng;
+      pickStep = 3;
+      statusEl.textContent = '3/4: Теперь кликни по точке здания на СЕВЕРЕ/ВОСТОКЕ';
+    } else if (pickStep === 4 && p2) {
+      L.DomEvent.stopPropagation(ev);
+      p2.lat = ev.latlng.lat;
+      p2.lng = ev.latlng.lng;
+      pickStep = 0;
+      var dx = p2.x - p1.x;
+      var dz = p2.z - p1.z;
+      if (Math.abs(dx) > 500 && Math.abs(dz) > 500) {
+        CAL.sx = Number(((p2.lng - p1.lng) / dx).toFixed(6));
+        CAL.ox = Number((p1.lng - p1.x * CAL.sx).toFixed(2));
+        CAL.sz = Number(((p2.lat - p1.lat) / dz).toFixed(6));
+        CAL.oz = Number((p1.lat - p1.z * CAL.sz).toFixed(2));
+        reposition();
+        statusEl.textContent = 'Готово! ' + JSON.stringify(CAL);
+      } else {
+        statusEl.textContent = 'Точки слишком близко — возьми дальше друг от друга';
+      }
+    }
+  });
+
+  box.appendChild(statusEl);
+  box.appendChild(startBtn);
+  box.appendChild(copyBtn);
+  document.body.appendChild(box);
+
   function loadLandmarks() {
     if (loaded) { return; }
     loaded = true;
@@ -1446,6 +1515,18 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
           });
           m.on('click', function (ev) {
             L.DomEvent.stopPropagation(ev);
+            if (pickStep === 1) {
+              p1 = { x: item.x, z: item.z };
+              pickStep = 2;
+              statusEl.textContent = '2/4: Кликни на карте, где ЭТА крыша на самом деле';
+              return;
+            }
+            if (pickStep === 3) {
+              p2 = { x: item.x, z: item.z };
+              pickStep = 4;
+              statusEl.textContent = '4/4: Кликни на карте, где ВТОРАЯ крыша на самом деле';
+              return;
+            }
             L.popup({ maxWidth: 260, className: 'iz-popup' })
               .setLatLng(m.getLatLng())
               .setContent(buildPopup(item))
@@ -1467,56 +1548,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       map.removeLayer(layer);
     }
   }
-
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;background:rgba(20,22,28,.9);color:#e5e7eb;padding:8px 10px;border-radius:8px;font:11px/1.4 system-ui,sans-serif;display:grid;grid-template-columns:auto 76px auto;gap:4px 6px;align-items:center;';
-  L.DomEvent.disableClickPropagation(box);
-  L.DomEvent.disableScrollPropagation(box);
-
-  function addRow(label, key, step) {
-    var l = document.createElement('span');
-    l.textContent = label;
-    var inp = document.createElement('input');
-    inp.type = 'number';
-    inp.step = String(step);
-    inp.value = String(CAL[key]);
-    inp.style.cssText = 'width:76px;background:#111827;color:#fff;border:1px solid #374151;border-radius:4px;padding:2px 4px;font-size:11px;';
-    inp.oninput = function () {
-      var v = parseFloat(inp.value);
-      if (!isNaN(v)) { CAL[key] = v; reposition(); }
-    };
-    var rst = document.createElement('button');
-    rst.type = 'button';
-    rst.textContent = '0/1';
-    rst.style.cssText = 'background:#374151;color:#fff;border:0;border-radius:4px;padding:2px 5px;cursor:pointer;font-size:10px;';
-    rst.onclick = function () {
-      CAL[key] = (key === 'sx' || key === 'sz') ? 1 : 0;
-      inp.value = String(CAL[key]);
-      reposition();
-    };
-    box.appendChild(l);
-    box.appendChild(inp);
-    box.appendChild(rst);
-  }
-
-  addRow('scaleX', 'sx', 0.002);
-  addRow('scaleZ', 'sz', 0.002);
-  addRow('offX', 'ox', 25);
-  addRow('offZ', 'oz', 25);
-
-  var cp = document.createElement('button');
-  cp.type = 'button';
-  cp.textContent = 'Копировать CAL';
-  cp.style.cssText = 'grid-column:1 / -1;margin-top:2px;background:#2563eb;color:#fff;border:0;border-radius:4px;padding:4px 6px;cursor:pointer;font-size:11px;';
-  cp.onclick = function () {
-    var s = JSON.stringify(CAL);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(s).catch(function () {});
-    }
-    cp.textContent = s;
-  };
-  box.appendChild(cp);
-  document.body.appendChild(box);
 
   map.on('zoomend', syncVisibility);
   syncVisibility();
