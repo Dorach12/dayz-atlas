@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -432,7 +432,7 @@
       maxBoundsViscosity: 1.0
     });
 
-    L.tileLayer('tiles/chernarus/{z}/{x}/{y}.png', {
+    L.tileLayer('tiles/chernarus/{z}/{x}/{y}.jpg', {
       minZoom: 0,
       maxZoom: 5,
       bounds: bounds,
@@ -1276,10 +1276,34 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   btnGfx.type = 'button';
   btnGfx.textContent = 'Графичная';
 
+  var satUrl = 'tiles/chernarus/{z}/{x}/{y}.jpg';
+  var topoUrl = 'tiles/topo/{z}/{x}/{y}.jpg';
+  var baseLayer = null;
+
+  function findBaseLayer() {
+    if (baseLayer) { return baseLayer; }
+    if (typeof map === 'undefined' || !map.eachLayer) { return null; }
+    map.eachLayer(function (layer) {
+      if (!baseLayer && layer instanceof L.TileLayer && typeof layer._url === 'string' && layer._url.indexOf('tiles/') !== -1) {
+        baseLayer = layer;
+      }
+    });
+    return baseLayer;
+  }
+
   function applyStyle(mode) {
     var isGfx = mode === 'graphic';
     mapEl.classList.remove('topo-mode', 'sat-mode', 'graphic-mode');
-    mapEl.classList.add(isGfx ? 'graphic-mode' : 'sat-mode');
+    mapEl.classList.add(isGfx ? 'topo-mode' : 'sat-mode');
+
+    var layer = findBaseLayer();
+    if (layer && typeof layer.setUrl === 'function') {
+      var targetUrl = isGfx ? topoUrl : satUrl;
+      if (layer._url !== targetUrl) {
+        layer.setUrl(targetUrl);
+      }
+    }
+
     btnSat.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#2b2b34' : '#3b82f6') + ';';
     btnGfx.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#3b82f6' : '#2b2b34') + ';';
     try { localStorage.setItem('atlasMapStyle', mode); } catch (e) {}
