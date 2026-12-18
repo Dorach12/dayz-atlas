@@ -1484,7 +1484,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     var z = map.getZoom();
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
-      var show = (e.k === 'city') || (e.k === 'mil' && z >= 1) || (e.k === 'town' && z >= 2) || (e.k === 'village' && z >= 3);
+      var show = (e.k === 'city') || (e.k === 'mil' && z >= 1) || (e.k === 'town' && z >= 2) || (e.k === 'village' && z >= 2);
       if (show && !layer.hasLayer(e.m)) { layer.addLayer(e.m); }
       if (!show && layer.hasLayer(e.m)) { layer.removeLayer(e.m); }
     }
@@ -1589,6 +1589,42 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   setTimeout(removeTownsRow, 1200);
 })();
 // HIDE_TOWNS_TOGGLE_END
+
+// KILL_OLD_WHITE_TOWNS_START
+(function () {
+  var oldNames = {};
+  fetch('data/poi.json')
+    .then(function (r) { return r.ok ? r.json() : {}; })
+    .then(function (d) {
+      var arr = (d && Array.isArray(d.towns)) ? d.towns : [];
+      for (var i = 0; i < arr.length; i++) {
+        var n = String((arr[i] && arr[i].name) || '').trim().toLowerCase();
+        if (n) { oldNames[n] = true; }
+      }
+      sweep();
+    })
+    .catch(function () {});
+
+  function sweep() {
+    var nodes = document.querySelectorAll('.leaflet-marker-pane *, .leaflet-tooltip-pane *');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || (el.closest && el.closest('.atlas-place'))) { continue; }
+      if (el.children && el.children.length > 0) { continue; }
+      var txt = String(el.textContent || '').trim().toLowerCase();
+      if (txt && oldNames[txt]) {
+        var host = (el.closest && (el.closest('.leaflet-tooltip') || el.closest('.leaflet-marker-icon'))) || el;
+        host.style.display = 'none';
+      }
+    }
+  }
+
+  if (typeof map !== 'undefined' && map.on) {
+    map.on('zoomend moveend layeradd', sweep);
+  }
+  setInterval(sweep, 600);
+})();
+// KILL_OLD_WHITE_TOWNS_END
 // PLACES_LAYER_END
 </script>
 <script>
