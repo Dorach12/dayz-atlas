@@ -421,7 +421,7 @@
   <script>
     var S = 15360;
     var crs = L.extend({}, L.CRS.Simple, {
-      transformation: new L.Transformation(1 / 60, 0, -1 / 60, S / 60)
+      transformation: new L.Transformation(0.963188 / 60, 11.93 / 60, -0.964084 / 60, (S - 0.55) / 60)
     });
     var bounds = [[0, 0], [S, S]];
     var map = L.map('map', {
@@ -1334,11 +1334,8 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
+  try { localStorage.removeItem('lmCal'); } catch (e) {}
   var CAL = { sx: 1, sz: 1, ox: 0, oz: 0 };
-  try {
-    var saved = JSON.parse(localStorage.getItem('lmCal') || 'null');
-    if (saved && typeof saved.sx === 'number') { CAL = saved; }
-  } catch (e) {}
 
   function toLatLng(x, z) {
     return L.latLng(z * CAL.sz + CAL.oz, x * CAL.sx + CAL.ox);
@@ -1417,84 +1414,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   var renderer = L.canvas({ padding: 0.25 });
   var layer = L.layerGroup();
-  var markers = [];
   var loaded = false;
-
-  function reposition() {
-    for (var k = 0; k < markers.length; k++) {
-      markers[k].m.setLatLng(toLatLng(markers[k].item.x, markers[k].item.z));
-    }
-    try { localStorage.setItem('lmCal', JSON.stringify(CAL)); } catch (e) {}
-  }
-
-  var pickStep = 0;
-  var p1 = null;
-  var p2 = null;
-
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;background:rgba(20,22,28,.92);color:#e5e7eb;padding:8px 10px;border-radius:8px;font:12px/1.4 system-ui,sans-serif;max-width:270px;display:flex;flex-direction:column;gap:6px;';
-  L.DomEvent.disableClickPropagation(box);
-  L.DomEvent.disableScrollPropagation(box);
-
-  var statusEl = document.createElement('div');
-  statusEl.textContent = 'Нажми «Старт», затем выбери 2 пары: точка → её реальная крыша';
-
-  var startBtn = document.createElement('button');
-  startBtn.type = 'button';
-  startBtn.textContent = 'Старт (2 точки)';
-  startBtn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:5px;padding:5px 8px;cursor:pointer;';
-
-  var copyBtn = document.createElement('button');
-  copyBtn.type = 'button';
-  copyBtn.textContent = 'Копировать CAL';
-  copyBtn.style.cssText = 'background:#374151;color:#fff;border:0;border-radius:5px;padding:5px 8px;cursor:pointer;';
-
-  startBtn.onclick = function () {
-    pickStep = 1;
-    p1 = null;
-    p2 = null;
-    statusEl.textContent = '1/4: Кликни по точке здания на ЮГЕ/ЗАПАДЕ';
-  };
-
-  copyBtn.onclick = function () {
-    var s = JSON.stringify(CAL);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(s).catch(function () {});
-    }
-    statusEl.textContent = s;
-  };
-
-  map.on('click', function (ev) {
-    if (pickStep === 2 && p1) {
-      L.DomEvent.stopPropagation(ev);
-      p1.lat = ev.latlng.lat;
-      p1.lng = ev.latlng.lng;
-      pickStep = 3;
-      statusEl.textContent = '3/4: Теперь кликни по точке здания на СЕВЕРЕ/ВОСТОКЕ';
-    } else if (pickStep === 4 && p2) {
-      L.DomEvent.stopPropagation(ev);
-      p2.lat = ev.latlng.lat;
-      p2.lng = ev.latlng.lng;
-      pickStep = 0;
-      var dx = p2.x - p1.x;
-      var dz = p2.z - p1.z;
-      if (Math.abs(dx) > 500 && Math.abs(dz) > 500) {
-        CAL.sx = Number(((p2.lng - p1.lng) / dx).toFixed(6));
-        CAL.ox = Number((p1.lng - p1.x * CAL.sx).toFixed(2));
-        CAL.sz = Number(((p2.lat - p1.lat) / dz).toFixed(6));
-        CAL.oz = Number((p1.lat - p1.z * CAL.sz).toFixed(2));
-        reposition();
-        statusEl.textContent = 'Готово! ' + JSON.stringify(CAL);
-      } else {
-        statusEl.textContent = 'Точки слишком близко — возьми дальше друг от друга';
-      }
-    }
-  });
-
-  box.appendChild(statusEl);
-  box.appendChild(startBtn);
-  box.appendChild(copyBtn);
-  document.body.appendChild(box);
 
   function loadLandmarks() {
     if (loaded) { return; }
@@ -1515,25 +1435,12 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
           });
           m.on('click', function (ev) {
             L.DomEvent.stopPropagation(ev);
-            if (pickStep === 1) {
-              p1 = { x: item.x, z: item.z };
-              pickStep = 2;
-              statusEl.textContent = '2/4: Кликни на карте, где ЭТА крыша на самом деле';
-              return;
-            }
-            if (pickStep === 3) {
-              p2 = { x: item.x, z: item.z };
-              pickStep = 4;
-              statusEl.textContent = '4/4: Кликни на карте, где ВТОРАЯ крыша на самом деле';
-              return;
-            }
             L.popup({ maxWidth: 260, className: 'iz-popup' })
               .setLatLng(m.getLatLng())
               .setContent(buildPopup(item))
               .openOn(map);
           });
           m.addTo(layer);
-          markers.push({ m: m, item: item });
         });
         syncVisibility();
       })
@@ -1553,6 +1460,59 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   syncVisibility();
 })();
 // LANDMARKS_LAYER_END
+</script>
+<script>
+// PLACES_LAYER_START
+(function () {
+  if (typeof map === 'undefined') { return; }
+
+  var style = document.createElement('style');
+  style.textContent =
+    '.atlas-place{pointer-events:none;white-space:nowrap;text-align:center;transform:translate(-50%,-50%);font-family:system-ui,-apple-system,sans-serif;line-height:1.1;color:#111111;text-shadow:-1px -1px 1px rgba(255,255,255,.92),1px -1px 1px rgba(255,255,255,.92),-1px 1px 1px rgba(255,255,255,.92),1px 1px 1px rgba(255,255,255,.92),0 0 4px rgba(255,255,255,.85);}' +
+    '.atlas-place-ru{display:block;font-weight:700;letter-spacing:.03em;}' +
+    '.atlas-place-en{display:block;font-weight:600;opacity:.82;font-size:.78em;}' +
+    '.atlas-city{font-size:15px;text-transform:uppercase;}' +
+    '.atlas-town{font-size:13px;}' +
+    '.atlas-village{font-size:11px;}' +
+    '.atlas-mil{font-size:12px;text-transform:uppercase;}';
+  document.head.appendChild(style);
+
+  var layer = L.layerGroup().addTo(map);
+  var entries = [];
+
+  function syncZoom() {
+    var z = map.getZoom();
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var show = (e.k === 'city') || (e.k === 'mil' && z >= 1) || (e.k === 'town' && z >= 2) || (e.k === 'village' && z >= 3);
+      if (show && !layer.hasLayer(e.m)) { layer.addLayer(e.m); }
+      if (!show && layer.hasLayer(e.m)) { layer.removeLayer(e.m); }
+    }
+  }
+
+  fetch('data/places.json')
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (list) {
+      list.forEach(function (p) {
+        var icon = L.divIcon({
+          className: '',
+          iconSize: null,
+          html: '<div class="atlas-place atlas-' + p.k + '"><span class="atlas-place-ru">' + p.ru + '</span><span class="atlas-place-en">' + p.en + '</span></div>'
+        });
+        var m = L.marker(L.latLng(p.z, p.x), {
+          icon: icon,
+          interactive: false,
+          keyboard: false
+        });
+        entries.push({ k: p.k, m: m });
+      });
+      syncZoom();
+    })
+    .catch(function () {});
+
+  map.on('zoomend', syncZoom);
+})();
+// PLACES_LAYER_END
 </script>
 </body>
 </html>
