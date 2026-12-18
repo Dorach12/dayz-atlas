@@ -1723,5 +1723,66 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 })();
 // INLINE_ADD_COORDS_END
 </script>
+<script>
+// WELLS_LAYER_START
+(function () {
+  if (typeof map === 'undefined') { return; }
+
+  var svgHtml =
+    '<div style="width:22px;height:22px;border-radius:50%;background:#009688;border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">' +
+        '<path d="M9 3h6v2h-2v2h4a4 4 0 0 1 4 4v2h-3v-2a1 1 0 0 0-1-1H4V7h7V5H9V3z"/>' +
+        '<path d="M6.5 13.5C6.5 13.5 3.5 17 3.5 19a3 3 0 0 0 6 0c0-2-3-5.5-3-5.5z"/>' +
+      '</svg>' +
+    '</div>';
+
+  var wellIcon = L.divIcon({
+    className: 'atlas-well-icon',
+    html: svgHtml,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11]
+  });
+
+  var layer = L.layerGroup();
+  var loaded = false;
+
+  function loadWells() {
+    if (loaded) { return; }
+    loaded = true;
+    fetch('data/wells.json')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) {
+        list.forEach(function (w) {
+          var gx = Math.round(w.x);
+          var gz = Math.round(w.z);
+          var m = L.marker(L.latLng(w.z, w.x), { icon: wellIcon });
+          m.on('click', function (ev) {
+            L.DomEvent.stopPropagation(ev);
+            L.popup({ maxWidth: 220 })
+              .setLatLng(m.getLatLng())
+              .setContent('<b>Колонка: ' + w.n + '</b><br>Game: ' + gx + ' / ' + gz)
+              .openOn(map);
+          });
+          m.addTo(layer);
+        });
+        syncZoom();
+      })
+      .catch(function () {});
+  }
+
+  function syncZoom() {
+    if (map.getZoom() >= 3) {
+      loadWells();
+      if (!map.hasLayer(layer)) { map.addLayer(layer); }
+    } else if (map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  }
+
+  map.on('zoomend', syncZoom);
+  syncZoom();
+})();
+// WELLS_LAYER_END
+</script>
 </body>
 </html>
