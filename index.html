@@ -429,9 +429,9 @@
       minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: false,
-      updateWhenIdle: true,
-      keepBuffer: 2,
+      updateWhenZooming: true,
+      updateWhenIdle: false,
+      keepBuffer: 6,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
@@ -440,9 +440,9 @@
       minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: false,
-      updateWhenIdle: true,
-      keepBuffer: 2,
+      updateWhenZooming: true,
+      updateWhenIdle: false,
+      keepBuffer: 6,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1423,7 +1423,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         list.forEach(function (item) {
-          if (item.i) { prefetch(item.i); }
+          
           var hasImg = Boolean(item.i);
           var m = L.circleMarker(toLatLng(item.x, item.z), {
             renderer: renderer,
