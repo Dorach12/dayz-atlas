@@ -1329,5 +1329,125 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 })();
 // COORD_SEARCH_END
 </script>
+<script>
+// LANDMARKS_LAYER_START
+(function () {
+  if (typeof map === 'undefined') { return; }
+
+  function toLatLng(x, z) {
+    return L.latLng(z, x);
+  }
+
+  function showLightbox(src, title) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;';
+    var img = document.createElement('img');
+    img.src = src;
+    img.style.cssText = 'max-width:94vw;max-height:84vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.7);';
+    var cap = document.createElement('div');
+    cap.textContent = title;
+    cap.style.cssText = 'color:#f3f4f6;font-size:13px;margin-top:8px;font-family:system-ui,sans-serif;';
+    ov.appendChild(img);
+    ov.appendChild(cap);
+    ov.onclick = function () { ov.remove(); };
+    document.body.appendChild(ov);
+  }
+
+  function buildPopup(item) {
+    var gx = Math.round(item.x);
+    var gz = Math.round(item.z);
+    var gpsX = (item.x / 100).toFixed(2);
+    var gpsY = (item.z / 100).toFixed(2);
+
+    var card = document.createElement('div');
+    card.style.cssText = 'width:248px;background:#1b1d24;color:#f3f4f6;border-radius:8px;overflow:hidden;font-family:system-ui,sans-serif;font-size:12px;';
+
+    if (item.i) {
+      var img = document.createElement('img');
+      img.src = item.i;
+      img.loading = 'lazy';
+      img.style.cssText = 'width:100%;height:160px;object-fit:contain;padding:6px;box-sizing:border-box;display:block;cursor:zoom-in;background:#111827;';
+      img.onclick = function () { showLightbox(item.i, item.t + ' — ' + gx + ' / ' + gz); };
+      card.appendChild(img);
+    }
+
+    var body = document.createElement('div');
+    body.style.cssText = 'padding:8px 10px;';
+
+    var title = document.createElement('div');
+    title.textContent = item.t;
+    title.style.cssText = 'font-weight:700;font-size:13px;margin-bottom:4px;word-break:break-word;';
+
+    var coords = document.createElement('div');
+    coords.style.cssText = 'color:#9ca3af;line-height:1.45;margin-bottom:8px;';
+    coords.textContent = 'Game: ' + gx + ' / ' + gz + '  |  GPS: ' + gpsX + ' ' + gpsY;
+
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.textContent = 'Скопировать X Z';
+    copyBtn.style.cssText = 'width:100%;padding:5px 8px;border:0;border-radius:5px;background:#3b82f6;color:#fff;cursor:pointer;font-size:12px;';
+    copyBtn.onclick = function () {
+      var text = gx + ' ' + gz;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () {});
+      }
+      copyBtn.textContent = 'Скопировано: ' + text;
+    };
+
+    body.appendChild(title);
+    body.appendChild(coords);
+    body.appendChild(copyBtn);
+    card.appendChild(body);
+    return card;
+  }
+
+  var renderer = L.canvas({ padding: 0.25 });
+  var layer = L.layerGroup();
+  var loaded = false;
+
+  function loadLandmarks() {
+    if (loaded) { return; }
+    loaded = true;
+    fetch('data/landmarks.json')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) {
+        list.forEach(function (item) {
+          var hasImg = Boolean(item.i);
+          var m = L.circleMarker(toLatLng(item.x, item.z), {
+            renderer: renderer,
+            radius: hasImg ? 4 : 2.5,
+            color: '#111827',
+            weight: 1,
+            fillColor: hasImg ? '#f59e0b' : '#9ca3af',
+            fillOpacity: hasImg ? 0.92 : 0.55
+          });
+          m.on('click', function (ev) {
+            L.DomEvent.stopPropagation(ev);
+            L.popup({ maxWidth: 260, className: 'iz-popup' })
+              .setLatLng(m.getLatLng())
+              .setContent(buildPopup(item))
+              .openOn(map);
+          });
+          m.addTo(layer);
+        });
+        syncVisibility();
+      })
+      .catch(function () {});
+  }
+
+  function syncVisibility() {
+    if (map.getZoom() >= 5) {
+      loadLandmarks();
+      if (!map.hasLayer(layer)) { map.addLayer(layer); }
+    } else if (map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  }
+
+  map.on('zoomend', syncVisibility);
+  syncVisibility();
+})();
+// LANDMARKS_LAYER_END
+</script>
 </body>
 </html>
