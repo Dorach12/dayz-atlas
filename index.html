@@ -162,6 +162,13 @@
       filter: brightness(1.18) contrast(0.95) saturate(1.25);
       image-rendering: pixelated;
     }
+      .sat-mode .leaflet-tile-pane {
+      filter: none;
+    }
+    .graphic-mode .leaflet-tile-pane {
+      filter: grayscale(0.55) sepia(0.18) brightness(1.24) contrast(1.12) saturate(0.85);
+      image-rendering: pixelated;
+    }
   </style>
 </head>
 <body>
@@ -1250,6 +1257,46 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   window.addEventListener('resize', lockToScreen);
 })();
 // FIT_LOCK_END
+</script>
+<script>
+// MAP_STYLE_SWITCH_START
+(function () {
+  var panel = document.getElementById('panel');
+  var mapEl = document.getElementById('map');
+  if (!panel || !mapEl) { return; }
+
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;gap:4px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #333;';
+
+  var btnSat = document.createElement('button');
+  btnSat.type = 'button';
+  btnSat.textContent = 'Спутник';
+
+  var btnGfx = document.createElement('button');
+  btnGfx.type = 'button';
+  btnGfx.textContent = 'Графичная';
+
+  function applyStyle(mode) {
+    var isGfx = mode === 'graphic';
+    mapEl.classList.remove('topo-mode', 'sat-mode', 'graphic-mode');
+    mapEl.classList.add(isGfx ? 'graphic-mode' : 'sat-mode');
+    btnSat.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#2b2b34' : '#3b82f6') + ';';
+    btnGfx.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#3b82f6' : '#2b2b34') + ';';
+    try { localStorage.setItem('atlasMapStyle', mode); } catch (e) {}
+  }
+
+  btnSat.onclick = function () { applyStyle('sat'); };
+  btnGfx.onclick = function () { applyStyle('graphic'); };
+
+  wrap.appendChild(btnSat);
+  wrap.appendChild(btnGfx);
+  panel.insertBefore(wrap, panel.firstChild);
+
+  var saved = 'sat';
+  try { saved = localStorage.getItem('atlasMapStyle') || 'sat'; } catch (e) {}
+  applyStyle(saved);
+})();
+// MAP_STYLE_SWITCH_END
 </script>
 </body>
 </html>
