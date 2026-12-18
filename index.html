@@ -1,0 +1,1232 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Chernarus Atlas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; background: #111; color: #eee; font-family: sans-serif; }
+    .bar {
+      position: fixed; top: 12px; left: 54px; z-index: 1000;
+      background: rgba(18, 18, 22, 0.92); padding: 8px 12px;
+      border-radius: 8px; display: flex; gap: 8px; align-items: center;
+    }
+    .bar button { padding: 6px 10px; border: 0; border-radius: 6px; cursor: pointer; background: #2b2b34; color: #eee; }
+    .bar button.on { background: #d9534f; color: #fff; }
+    .panel {
+      position: fixed; top: 12px; right: 12px; z-index: 1000;
+      background: rgba(18, 18, 22, 0.92); padding: 10px 12px;
+      border-radius: 8px; font-size: 13px; min-width: 215px;
+    }
+    .panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; cursor: pointer; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .editor {
+      position: fixed; top: 64px; left: 12px; z-index: 1000; width: 255px;
+      background: rgba(18, 18, 22, 0.95); border: 1px solid #383844;
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; display: none;
+    }
+    .editor.show { display: block; }
+    .editor label { display: block; margin: 6px 0 2px; color: #bbb; }
+    .editor input, .editor select {
+      width: 100%; box-sizing: border-box; padding: 6px 8px;
+      border-radius: 5px; border: 1px solid #444; background: #1c1c22; color: #eee;
+    }
+    .editor .hint { margin-top: 8px; color: #9ecbff; line-height: 1.35; }
+    .editor .status { margin-top: 6px; color: #56d364; min-height: 16px; }
+    .card {
+      position: fixed; bottom: 54px; left: 12px; z-index: 1000; width: 255px;
+      background: rgba(18, 18, 22, 0.95); border: 1px solid #333;
+      border-radius: 8px; padding: 12px; display: none; font-size: 13px;
+    }
+    .card.show { display: block; }
+    .card h3 { margin: 0 24px 6px 0; font-size: 15px; }
+    .card .close { position: absolute; top: 8px; right: 10px; cursor: pointer; color: #aaa; font-size: 16px; }
+    .card .del {
+      margin-top: 10px; padding: 5px 10px; border: 0; border-radius: 5px;
+      background: #b62324; color: #fff; cursor: pointer; font-size: 12px;
+    }
+    .badge {
+      background: rgba(255, 255, 255, 0.92); color: #1a1a1a;
+      border: 1px solid #888; border-radius: 4px; padding: 1px 5px;
+      font-size: 10px; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    }
+    .town-label {
+      background: transparent; border: 0; box-shadow: none;
+      color: #ffffff; font-size: 12px; font-weight: 700;
+      text-shadow: 0 1px 3px #000, 0 0 5px #000;
+    }
+    .village-label {
+      background: transparent; border: 0; box-shadow: none;
+      color: #e6edf3; font-size: 11px; font-weight: 600;
+      text-shadow: 0 1px 3px #000;
+    }
+    .hide-villages .leaflet-tooltip.village-label { display: none; }
+    .hud {
+      position: fixed; bottom: 12px; left: 12px; z-index: 1000;
+      background: rgba(18, 18, 22, 0.92); padding: 8px 12px;
+      border-radius: 6px; font: 13px monospace;
+    }
+      .pin-wrap { background: transparent; border: 0; }
+    .pin-box { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: auto; }
+    .pin-label {
+      background: rgba(255, 255, 255, 0.95); color: #1a1a1a;
+      border: 1px solid #bdbdbd; border-radius: 5px; padding: 1px 6px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); margin-bottom: 2px;
+    }
+      .ruler-box {
+      position: fixed; top: 64px; right: 12px; z-index: 1000; width: 225px;
+      background: rgba(18, 18, 22, 0.94); border: 1px solid #383844;
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; display: none; line-height: 1.45;
+    }
+    .ruler-box.show { display: block; }
+    .ruler-box button {
+      margin-top: 8px; padding: 5px 9px; border: 0; border-radius: 5px;
+      background: #2b2b34; color: #eee; cursor: pointer; font-size: 12px;
+    }
+    .ruler-tag {
+      background: rgba(18, 18, 22, 0.92); color: #fff;
+      border: 1px solid #ffd600; border-radius: 5px; padding: 2px 6px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+      #br, #rulerBox { display: none !important; }
+    .iz-fab {
+      position: fixed; right: 18px; bottom: 44px; z-index: 1001;
+      width: 42px; height: 42px; border-radius: 50%; border: 0;
+      background: #617f94; color: #fff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .iz-fab.on { background: #d9534f; }
+    .iz-pill {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      z-index: 1001; background: #617f94; color: #fff;
+      border-radius: 999px; padding: 6px 14px;
+      display: none; align-items: center; gap: 16px;
+      font: 700 14px monospace; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+    .iz-pill.show { display: flex; }
+    .iz-x {
+      width: 22px; height: 22px; border-radius: 50%; border: 0;
+      background: #e6edf3; color: #476275; font-weight: 700;
+      cursor: pointer; line-height: 22px; text-align: center; padding: 0;
+    }
+    .iz-cross {
+      background: transparent; border: 0; color: #e53935;
+      font: 700 22px/22px sans-serif; text-align: center;
+      text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+    }
+    .iz-mid {
+      background: rgba(255, 255, 255, 0.9); color: #1a1a1a;
+      border: 0; border-radius: 4px; padding: 1px 6px;
+      font: 700 12px sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+      #br, #rulerBox { display: none !important; }
+    .iz-fab {
+      position: fixed; right: 18px; bottom: 44px; z-index: 1001;
+      width: 42px; height: 42px; border-radius: 50%; border: 0;
+      background: #617f94; color: #fff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .iz-fab.on { background: #d9534f; }
+    .iz-pill {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      z-index: 1001; background: #617f94; color: #fff;
+      border-radius: 999px; padding: 6px 14px;
+      display: none; align-items: center; gap: 16px;
+      font: 700 14px monospace; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+    .iz-pill.show { display: flex; }
+    .iz-x {
+      width: 22px; height: 22px; border-radius: 50%; border: 0;
+      background: #e6edf3; color: #476275; font-weight: 700;
+      cursor: pointer; line-height: 22px; text-align: center; padding: 0;
+    }
+    .iz-cross {
+      background: transparent; border: 0; color: #e53935;
+      font: 700 22px/22px sans-serif; text-align: center;
+      text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+    }
+    .iz-mid {
+      background: rgba(255, 255, 255, 0.9); color: #1a1a1a;
+      border: 0; border-radius: 4px; padding: 1px 6px;
+      font: 700 12px sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <b>Chernarus</b>
+    <button id="bp" class="on">Игрок</button>
+    <button id="ba">Администратор</button>
+    <button id="br">Линейка</button>
+  </div>
+
+  <div id="editor" class="editor">
+    <b>Добавление объекта</b>
+    <label for="edType">Тип</label>
+    <select id="edType">
+      <option value="bunker">Бункер (метка)</option>
+      <option value="quest">Квестовик (метка)</option>
+      <option value="altar">Алтарь (метка)</option>
+      <option value="gas">Газовая зона (круг)</option>
+      <option value="rad">Радиация (круг)</option>
+      <option value="cold">Холодная зона (круг)</option>
+      <option value="dark">Тёмная зона (круг)</option>
+      <option value="psi">Пси-зона (круг)</option>
+    </select>
+    <label for="edName">Название</label>
+    <input id="edName" type="text" placeholder="Например: БУНКЕР или Охотник Антип">
+    <label for="edDesc">Описание</label>
+    <input id="edDesc" type="text" placeholder="Короткое описание">
+    <div id="radWrap" style="display:none;">
+      <label for="edRadius">Радиус зоны (м)</label>
+      <input id="edRadius" type="number" min="20" max="5000" step="10" value="400">
+    </div>
+    <div class="hint">Кликните по карте, чтобы поставить объект и сразу сохранить в data/poi.json.</div>
+    <div id="edStatus" class="status"></div>
+  </div>
+
+  <div id="card" class="card">
+    <span id="cardClose" class="close">×</span>
+    <h3 id="cardTitle"></h3>
+    <div id="cardBody"></div>
+    <button id="cardDel" class="del" style="display:none;">Удалить объект</button>
+  </div>
+
+    <div id="rulerBox" class="ruler-box">
+    <b>Линейка (А → Б)</b>
+    <div id="rulerInfo" style="margin-top:6px;">Кликните по карте, чтобы поставить точку А.</div>
+    <button id="rulerClear">Сбросить</button>
+  </div>
+  <div id="panel" class="panel"></div>
+    <button id="izRulerBtn" class="iz-fab" title="Линейка">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="4 16 9 10 15 14 20 8"></polyline>
+    </svg>
+  </button>
+  <div id="izPill" class="iz-pill">
+    <span id="izDist">0m</span>
+    <span id="izRun">00min</span>
+    <span id="izWalk">00min</span>
+    <button id="izReset" class="iz-x" title="Сбросить">×</button>
+  </div>
+    <button id="izRulerBtn" class="iz-fab" title="Линейка">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="4 16 9 10 15 14 20 8"></polyline>
+    </svg>
+  </button>
+  <div id="izPill" class="iz-pill">
+    <span id="izDist">0m</span>
+    <span id="izRun">00min</span>
+    <span id="izWalk">00min</span>
+    <button id="izReset" class="iz-x" title="Сбросить">×</button>
+  </div>
+  <div id="map"></div>
+  <div id="hud" class="hud">X — Z — | квадрат — | зум —</div>
+
+  <script src="leaflet.js">    var rulerMode = false;
+    var rulerPts = [];
+    var rulerLayer = L.layerGroup().addTo(map);
+    var br = document.getElementById('br');
+    var rulerBox = document.getElementById('rulerBox');
+    var rulerInfo = document.getElementById('rulerInfo');
+
+    function fmtTime(sec) {
+      var s = Math.max(0, Math.round(sec));
+      var m = Math.floor(s / 60);
+      var r = s % 60;
+      if (m >= 60) {
+        var h = Math.floor(m / 60);
+        m = m % 60;
+        return h + ' ч ' + String(m).padStart(2, '0') + ' мин';
+      }
+      return m + ' мин ' + String(r).padStart(2, '0') + ' сек';
+    }
+
+    function compassDir(deg) {
+      var dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function clearRuler() {
+      rulerPts = [];
+      rulerLayer.clearLayers();
+      rulerInfo.textContent = 'Кликните по карте, чтобы поставить точку А.';
+    }
+
+    function drawRuler() {
+      rulerLayer.clearLayers();
+      if (rulerPts.length === 0) { return; }
+      var a = rulerPts[0];
+      L.circleMarker([a.z, a.x], { radius: 6, color: '#111', weight: 2, fillColor: '#ffd600', fillOpacity: 1 })
+        .bindTooltip('А', { permanent: true, direction: 'top', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+      if (rulerPts.length === 1) {
+        rulerInfo.textContent = 'Точка А: X ' + a.x + ', Z ' + a.z + '. Кликните точку Б.';
+        return;
+      }
+      var b = rulerPts[1];
+      L.circleMarker([b.z, b.x], { radius: 6, color: '#111', weight: 2, fillColor: '#ff5252', fillOpacity: 1 })
+        .bindTooltip('Б', { permanent: true, direction: 'top', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+      var dx = b.x - a.x;
+      var dz = b.z - a.z;
+      var dist = Math.hypot(dx, dz);
+      var deg = (Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360;
+      var degRound = Math.round(deg);
+      var dir = compassDir(deg);
+
+      L.polyline([[a.z, a.x], [b.z, b.x]], { color: '#ffd600', weight: 3, dashArray: '8, 6' })
+        .bindTooltip(Math.round(dist) + ' м • ' + degRound + '° (' + dir + ')', { permanent: true, direction: 'center', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+
+      var ang = Math.atan2(dz, dx);
+      var head = Math.min(260, Math.max(70, dist * 0.12));
+      var wing = 0.42;
+      var p1 = [b.z - head * Math.sin(ang - wing), b.x - head * Math.cos(ang - wing)];
+      var p2 = [b.z - head * Math.sin(ang + wing), b.x - head * Math.cos(ang + wing)];
+      L.polyline([p1, [b.z, b.x], p2], { color: '#ffd600', weight: 3 }).addTo(rulerLayer);
+
+      rulerInfo.innerHTML =
+        'Расстояние: <b>' + Math.round(dist) + ' м</b><br>' +
+        'Курс: <b>' + degRound + '° (' + dir + ')</b><br>' +
+        'Пешком: <b>' + fmtTime(dist / 1.6) + '</b><br>' +
+        'Бегом (трусца): <b>' + fmtTime(dist / 4.5) + '</b><br>' +
+        'Спринт: <b>' + fmtTime(dist / 6.4) + '</b>';
+    }
+
+    document.getElementById('rulerClear').onclick = clearRuler;
+    br.onclick = function () {
+      rulerMode = !rulerMode;
+      br.className = rulerMode ? 'on' : '';
+      rulerBox.className = rulerMode ? 'ruler-box show' : 'ruler-box';
+      if (!rulerMode) { clearRuler(); }
+    };
+
+    map.on('click', function (e) {
+      if (!rulerMode) { return; }
+      var pt = { x: Math.round(e.latlng.lng), z: Math.round(e.latlng.lat) };
+      if (rulerPts.length >= 2) { rulerPts = [pt]; } else { rulerPts.push(pt); }
+      drawRuler();
+    });
+  
+    var izBtn = document.getElementById('izRulerBtn');
+    var izPill = document.getElementById('izPill');
+    var izDist = document.getElementById('izDist');
+    var izRun = document.getElementById('izRun');
+    var izWalk = document.getElementById('izWalk');
+    var izReset = document.getElementById('izReset');
+
+    if (typeof rulerMode === 'undefined') { var rulerMode = false; }
+    if (typeof rulerPts === 'undefined') { var rulerPts = new Array(); }
+    if (typeof rulerLayer === 'undefined') { var rulerLayer = L.layerGroup().addTo(map); }
+
+    function fmtMin(sec) {
+      var m = Math.max(1, Math.round(sec / 60));
+      return String(m).padStart(2, '0') + 'min';
+    }
+
+    function fmtMeters(dist) {
+      return Math.round(dist).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + 'm';
+    }
+
+    function crossIcon() {
+      return L.divIcon({
+        className: 'iz-cross',
+        html: '<span style="color:#e53935;">×</span>',
+        iconSize: new Array(22, 22),
+        iconAnchor: new Array(11, 11)
+      });
+    }
+
+    clearRuler = function () {
+      rulerPts = new Array();
+      rulerLayer.clearLayers();
+      if (izPill) { izPill.className = 'iz-pill'; }
+    };
+
+    drawRuler = function () {
+      rulerLayer.clearLayers();
+      if (rulerPts.length === 0) {
+        if (izPill) { izPill.className = 'iz-pill'; }
+        return;
+      }
+      var a = rulerPts[0];
+      L.marker(new Array(a.z, a.x), { icon: crossIcon(), interactive: false }).addTo(rulerLayer);
+      if (rulerPts.length === 1) {
+        izDist.textContent = '0m';
+        izRun.textContent = '00min';
+        izWalk.textContent = '00min';
+        izPill.className = 'iz-pill show';
+        return;
+      }
+      var b = rulerPts[1];
+      L.marker(new Array(b.z, b.x), { icon: crossIcon(), interactive: false }).addTo(rulerLayer);
+
+      var dx = b.x - a.x;
+      var dz = b.z - a.z;
+      var dist = Math.hypot(dx, dz);
+      var deg = Math.round((Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360);
+      var dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW');
+      var dir = dirs[Math.round(deg / 45) % 8];
+      var mText = fmtMeters(dist);
+
+      L.polyline(new Array(new Array(a.z, a.x), new Array(b.z, b.x)), {
+        color: '#e53935',
+        weight: 2.4,
+        dashArray: '7, 7'
+      })
+        .bindTooltip(mText + ' ' + deg + '° ' + dir, {
+          permanent: true,
+          direction: 'center',
+          className: 'iz-mid'
+        })
+        .addTo(rulerLayer);
+
+      izDist.textContent = mText;
+      izRun.textContent = 'Бег ' + fmtMin(dist / 5.6);
+      izWalk.textContent = 'Шаг ' + fmtMin(dist / 3.0);
+      izPill.className = 'iz-pill show';
+    };
+
+    if (izBtn) {
+      izBtn.onclick = function () {
+        rulerMode = !rulerMode;
+        izBtn.className = rulerMode ? 'iz-fab on' : 'iz-fab';
+        if (!rulerMode) { clearRuler(); }
+      };
+    }
+    if (izReset) {
+      izReset.onclick = clearRuler;
+    }
+  </script>
+  <script>
+    var S = 15360;
+    var crs = L.extend({}, L.CRS.Simple, {
+      transformation: new L.Transformation(1 / 60, 0, -1 / 60, S / 60)
+    });
+    var bounds = [[0, 0], [S, S]];
+    var map = L.map('map', {
+      crs: crs,
+      minZoom: 0,
+      maxZoom: 5,
+      maxBounds: bounds,
+      maxBoundsViscosity: 1.0
+    });
+
+    L.tileLayer('tiles/chernarus/{z}/{x}/{y}.png', {
+      minZoom: 0,
+      maxZoom: 5,
+      bounds: bounds,
+      noWrap: true,
+      tms: false
+    }).addTo(map);
+
+    L.control.scale({ imperial: false }).addTo(map);
+    map.fitBounds(bounds);
+
+    var MAJOR_TOWNS = [
+      'Черногорск', 'Электрозаводск', 'Березино', 'Светлоярск', 'Новодмитровск',
+      'Североград', 'Зеленогорск', 'Выбор', 'Старый Собор', 'Новый Собор',
+      'Кабанино', 'Красностав', 'Горка', 'Солнечный', 'Камышово',
+      'Балота', 'Каменка', 'Павлово', 'Мышкино', 'Синисток', 'Тисы'
+    ];
+
+    var layers = {
+      towns: { title: 'Города', color: '#ffffff', group: L.layerGroup().addTo(map), on: true },
+      bunker: { title: 'Бункеры', color: '#ffd600', group: L.layerGroup().addTo(map), on: true },
+      quest: { title: 'Квестовики', color: '#e53935', group: L.layerGroup().addTo(map), on: true },
+      altar: { title: 'Алтарь', color: '#2ea043', group: L.layerGroup().addTo(map), on: true },
+      gas: { title: 'Газ', color: '#a3be2e', group: L.layerGroup().addTo(map), on: true },
+      rad: { title: 'Радиация', color: '#f2cc60', group: L.layerGroup().addTo(map), on: true },
+      cold: { title: 'Холодные зоны', color: '#58a6ff', group: L.layerGroup().addTo(map), on: true },
+      dark: { title: 'Тёмные зоны', color: '#1b1b22', group: L.layerGroup().addTo(map), on: true },
+      psi: { title: 'Пси-зоны', color: '#9e9e9e', group: L.layerGroup().addTo(map), on: true }
+    };
+
+    var panel = document.getElementById('panel');
+    Object.keys(layers).forEach(function (k) {
+      var item = layers[k];
+      var lbl = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = item.on;
+      cb.onchange = function () {
+        item.on = cb.checked;
+        if (item.on) { item.group.addTo(map); } else { map.removeLayer(item.group); }
+      };
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = item.color;
+      lbl.appendChild(cb);
+      lbl.appendChild(dot);
+      lbl.appendChild(document.createTextNode(item.title));
+      panel.appendChild(lbl);
+    });
+
+    var poiData = { zones: [], poi: [], towns: [] };
+    var adminMode = false;
+    var selectedRef = null;
+
+    var card = document.getElementById('card');
+    var cardTitle = document.getElementById('cardTitle');
+    var cardBody = document.getElementById('cardBody');
+    var cardDel = document.getElementById('cardDel');
+    document.getElementById('cardClose').onclick = function () {
+      selectedRef = null;
+      card.className = 'card';
+    };
+
+    function showCard(title, desc, x, z, ref) {
+      selectedRef = ref || null;
+      cardTitle.textContent = title;
+      cardBody.textContent = '';
+      if (desc) {
+        cardBody.appendChild(document.createTextNode(desc));
+        cardBody.appendChild(document.createElement('br'));
+        cardBody.appendChild(document.createElement('br'));
+      }
+      cardBody.appendChild(document.createTextNode('X: ' + x + '  Z: ' + z));
+      cardDel.style.display = (adminMode && selectedRef) ? 'inline-block' : 'none';
+      card.className = 'card show';
+    }
+
+    function savePoiData(msg) {
+      var edStatus = document.getElementById('edStatus');
+      fetch('/api/poi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-User': sessionStorage.getItem('atlasUser') || '', 'X-Admin-Pass': sessionStorage.getItem('atlasPass') || '' },
+        body: JSON.stringify(poiData)
+      }).then(function (r) {
+        if (!r.ok) { throw new Error('HTTP ' + r.status); }
+        edStatus.style.color = '#56d364';
+        edStatus.textContent = msg;
+      }).catch(function () {
+        edStatus.style.color = '#ff7b72';
+        edStatus.textContent = 'Ошибка сохранения: запустите server.py';
+      });
+    }
+
+    function renderAll() {
+      Object.keys(layers).forEach(function (k) { layers[k].group.clearLayers(); });
+
+      (poiData.towns || []).forEach(function (t) {
+        var cls = MAJOR_TOWNS.indexOf(t.name) >= 0 ? 'town-label' : 'village-label';
+        L.circleMarker([t.z, t.x], { radius: 2, opacity: 0, fillOpacity: 0 })
+          .bindTooltip(t.name, { permanent: true, direction: 'center', className: cls })
+          .addTo(layers.towns.group);
+      });
+
+      (poiData.zones || []).forEach(function (z, idx) {
+        var target = layers[z.type] || layers.gas;
+        L.circle([z.z, z.x], {
+          radius: z.radius,
+          color: target.color,
+          weight: 2,
+          fillColor: target.color,
+          fillOpacity: z.type === 'dark' ? 0.55 : 0.28
+        })
+          .on('click', function (ev) {
+            L.DomEvent.stopPropagation(ev);
+            showCard(z.name, z.desc, z.x, z.z, { kind: 'zones', index: idx });
+          })
+          .addTo(target.group);
+      });
+
+      function makePinIcon(color, label) {
+        var safe = String(label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        var ns = 'http://' + 'www.w3.org/2000/svg';
+        var svg = '<svg width="34" height="36" viewBox="0 0 36 38" xmlns="' + ns + '">' +
+          '<polygon points="10,24 2,33 9,32 12,36 17,27" fill="#d8e3ec" stroke="#222" stroke-width="2" stroke-linejoin="round"/>' +
+          '<polygon points="26,24 34,33 27,32 24,36 19,27" fill="#d8e3ec" stroke="#222" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M18 3 C10.5 3 5 8.6 5 15.6 C5 23.2 14 29.8 18 35 C22 29.8 31 23.2 31 15.6 C31 8.6 25.5 3 18 3 Z" fill="' + color + '" stroke="#222" stroke-width="2.2" stroke-linejoin="round"/>' +
+          '<circle cx="18" cy="15.2" r="7.2" fill="none" stroke="#f0f0f0" stroke-width="1.8" opacity="0.85"/>' +
+          '<circle cx="18" cy="15.2" r="4" fill="none" stroke="#222" stroke-width="1.5" opacity="0.55"/>' +
+          '</svg>';
+        return L.divIcon({
+          className: 'pin-wrap',
+          html: '<div class="pin-box"><div class="pin-label">' + safe + '</div>' + svg + '</div>',
+          iconSize: new Array(0, 0),
+          iconAnchor: [0, 0]
+        });
+      }
+
+      (poiData.poi || []).forEach(function (p, idx) {
+        var target = layers[p.type] || layers.bunker;
+        L.marker([p.z, p.x], {
+          icon: makePinIcon(target.color, p.name)
+        })
+          .on('click', function (ev) {
+            L.DomEvent.stopPropagation(ev);
+            showCard(p.name, p.desc, p.x, p.z, { kind: 'poi', index: idx });
+          })
+          .addTo(target.group);
+      });
+}
+cardDel.onclick = function () {
+if (!selectedRef) { return; }
+poiData[selectedRef.kind].splice(selectedRef.index, 1);
+selectedRef = null;
+card.className = 'card';
+renderAll();
+savePoiData('Удалено и сохранено');
+};
+fetch('data/poi.json')
+.then(function (r) { return r.json(); })
+.then(function (data) {
+poiData = {
+zones: data.zones || [],
+poi: data.poi || [],
+towns: data.towns || []
+};
+renderAll();
+});
+var edType = document.getElementById('edType');
+var edName = document.getElementById('edName');
+var edDesc = document.getElementById('edDesc');
+var edRadius = document.getElementById('edRadius');
+var radWrap = document.getElementById('radWrap');
+var editor = document.getElementById('editor');
+edType.onchange = function () {
+var isZone = (edType.value === 'gas' || edType.value === 'rad' || edType.value === 'cold' || edType.value === 'dark' || edType.value === 'psi');
+radWrap.style.display = isZone ? 'block' : 'none';
+};
+var bp = document.getElementById('bp');
+var ba = document.getElementById('ba');
+bp.onclick = function () {
+adminMode = false;
+bp.className = 'on';
+ba.className = '';
+editor.className = 'editor';
+cardDel.style.display = 'none';
+};
+ba.onclick = function () {
+adminMode = true;
+ba.className = 'on';
+bp.className = '';
+editor.className = 'editor show';
+if (selectedRef) { cardDel.style.display = 'inline-block'; }
+};
+var DEFAULTS = {
+bunker: 'БУНКЕР',
+quest: 'Квестовик',
+      altar: 'Алтарь',
+gas: 'Газовая зона',
+rad: 'Радиация',
+cold: 'Холодная зона',
+      dark: 'Тёмная зона',
+      psi: 'Пси-зона'
+};
+map.on('click', function (e) {
+if ((typeof rulerMode !== 'undefined' && rulerMode) || !adminMode || !editor.classList.contains('show')) { return; }
+var t = edType.value;
+var x = Math.round(e.latlng.lng);
+var z = Math.round(e.latlng.lat);
+var name = edName.value.trim() || DEFAULTS[t];
+var desc = edDesc.value.trim();
+var isZone = (t === 'gas' || t === 'rad' || t === 'cold' || t === 'dark' || t === 'psi');
+if (isZone) {
+var r = Math.max(20, Number(edRadius.value) || 400);
+poiData.zones.push({ type: t, name: name, x: x, z: z, radius: r, desc: desc });
+} else {
+poiData.poi.push({ type: t, name: name, x: x, z: z, desc: desc });
+}
+renderAll();
+savePoiData('Сохранено: ' + name + ' (' + x + ', ' + z + ')');
+});
+function syncVillages() {
+var el = document.getElementById('map');
+if (map.getZoom() < 3) { el.classList.add('hide-villages'); } else { el.classList.remove('hide-villages'); }
+}
+map.on('zoomend', syncVillages);
+syncVillages();
+var hud = document.getElementById('hud');
+map.on('mousemove zoomend', function (e) {
+var p = e.latlng || map.getCenter();
+var x = Math.round(p.lng);
+var z = Math.round(p.lat);
+var gx = String(Math.floor(x / 100)).padStart(3, '0');
+var gz = String(Math.floor(z / 100)).padStart(3, '0');
+hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + ' | зум ' + map.getZoom();
+});
+
+
+
+
+      var rulerMode = false;
+    var rulerPts = [];
+    var rulerLayer = L.layerGroup().addTo(map);
+    var br = document.getElementById('br');
+    var rulerBox = document.getElementById('rulerBox');
+    var rulerInfo = document.getElementById('rulerInfo');
+
+    function fmtTime(sec) {
+      var s = Math.max(0, Math.round(sec));
+      var m = Math.floor(s / 60);
+      var r = s % 60;
+      if (m >= 60) {
+        var h = Math.floor(m / 60);
+        m = m % 60;
+        return h + ' ч ' + String(m).padStart(2, '0') + ' мин';
+      }
+      return m + ' мин ' + String(r).padStart(2, '0') + ' сек';
+    }
+
+    function compassDir(deg) {
+      var dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function clearRuler() {
+      rulerPts = [];
+      rulerLayer.clearLayers();
+      rulerInfo.textContent = 'Кликните по карте, чтобы поставить точку А.';
+    }
+
+    function drawRuler() {
+      rulerLayer.clearLayers();
+      if (rulerPts.length === 0) { return; }
+      var a = rulerPts[0];
+      L.circleMarker([a.z, a.x], { radius: 6, color: '#111', weight: 2, fillColor: '#ffd600', fillOpacity: 1 })
+        .bindTooltip('А', { permanent: true, direction: 'top', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+      if (rulerPts.length === 1) {
+        rulerInfo.textContent = 'Точка А: X ' + a.x + ', Z ' + a.z + '. Кликните точку Б.';
+        return;
+      }
+      var b = rulerPts[1];
+      L.circleMarker([b.z, b.x], { radius: 6, color: '#111', weight: 2, fillColor: '#ff5252', fillOpacity: 1 })
+        .bindTooltip('Б', { permanent: true, direction: 'top', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+      var dx = b.x - a.x;
+      var dz = b.z - a.z;
+      var dist = Math.hypot(dx, dz);
+      var deg = (Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360;
+      var degRound = Math.round(deg);
+      var dir = compassDir(deg);
+
+      L.polyline([[a.z, a.x], [b.z, b.x]], { color: '#ffd600', weight: 3, dashArray: '8, 6' })
+        .bindTooltip(Math.round(dist) + ' м • ' + degRound + '° (' + dir + ')', { permanent: true, direction: 'center', className: 'ruler-tag' })
+        .addTo(rulerLayer);
+
+      var ang = Math.atan2(dz, dx);
+      var head = Math.min(260, Math.max(70, dist * 0.12));
+      var wing = 0.42;
+      var p1 = [b.z - head * Math.sin(ang - wing), b.x - head * Math.cos(ang - wing)];
+      var p2 = [b.z - head * Math.sin(ang + wing), b.x - head * Math.cos(ang + wing)];
+      L.polyline([p1, [b.z, b.x], p2], { color: '#ffd600', weight: 3 }).addTo(rulerLayer);
+
+      rulerInfo.innerHTML =
+        'Расстояние: <b>' + Math.round(dist) + ' м</b><br>' +
+        'Курс: <b>' + degRound + '° (' + dir + ')</b><br>' +
+        'Пешком: <b>' + fmtTime(dist / 1.6) + '</b><br>' +
+        'Бегом (трусца): <b>' + fmtTime(dist / 4.5) + '</b><br>' +
+        'Спринт: <b>' + fmtTime(dist / 6.4) + '</b>';
+    }
+
+    document.getElementById('rulerClear').onclick = clearRuler;
+    br.onclick = function () {
+      rulerMode = !rulerMode;
+      br.className = rulerMode ? 'on' : '';
+      rulerBox.className = rulerMode ? 'ruler-box show' : 'ruler-box';
+      if (!rulerMode) { clearRuler(); }
+    };
+
+    map.on('click', function (e) {
+      if (!rulerMode) { return; }
+      var pt = { x: Math.round(e.latlng.lng), z: Math.round(e.latlng.lat) };
+      if (rulerPts.length >= 2) { rulerPts = [pt]; } else { rulerPts.push(pt); }
+      drawRuler();
+    });
+  
+    var izBtn = document.getElementById('izRulerBtn');
+    var izPill = document.getElementById('izPill');
+    var izDist = document.getElementById('izDist');
+    var izRun = document.getElementById('izRun');
+    var izWalk = document.getElementById('izWalk');
+    var izReset = document.getElementById('izReset');
+
+    if (typeof rulerMode === 'undefined') { var rulerMode = false; }
+    if (typeof rulerPts === 'undefined') { var rulerPts = new Array(); }
+    if (typeof rulerLayer === 'undefined') { var rulerLayer = L.layerGroup().addTo(map); }
+
+    function fmtMin(sec) {
+      var m = Math.max(1, Math.round(sec / 60));
+      return String(m).padStart(2, '0') + 'min';
+    }
+
+    function fmtMeters(dist) {
+      return Math.round(dist).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + 'm';
+    }
+
+    function crossIcon() {
+      return L.divIcon({
+        className: 'iz-cross',
+        html: '<span style="color:#e53935;">×</span>',
+        iconSize: new Array(22, 22),
+        iconAnchor: new Array(11, 11)
+      });
+    }
+
+    clearRuler = function () {
+      rulerPts = new Array();
+      rulerLayer.clearLayers();
+      if (izPill) { izPill.className = 'iz-pill'; }
+    };
+
+    drawRuler = function () {
+      rulerLayer.clearLayers();
+      if (rulerPts.length === 0) {
+        if (izPill) { izPill.className = 'iz-pill'; }
+        return;
+      }
+      var a = rulerPts[0];
+      L.marker(new Array(a.z, a.x), { icon: crossIcon(), interactive: false }).addTo(rulerLayer);
+      if (rulerPts.length === 1) {
+        izDist.textContent = '0m';
+        izRun.textContent = '00min';
+        izWalk.textContent = '00min';
+        izPill.className = 'iz-pill show';
+        return;
+      }
+      var b = rulerPts[1];
+      L.marker(new Array(b.z, b.x), { icon: crossIcon(), interactive: false }).addTo(rulerLayer);
+
+      var dx = b.x - a.x;
+      var dz = b.z - a.z;
+      var dist = Math.hypot(dx, dz);
+      var deg = Math.round((Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360);
+      var dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW');
+      var dir = dirs[Math.round(deg / 45) % 8];
+      var mText = fmtMeters(dist);
+
+      L.polyline(new Array(new Array(a.z, a.x), new Array(b.z, b.x)), {
+        color: '#e53935',
+        weight: 2.4,
+        dashArray: '7, 7'
+      })
+        .bindTooltip(mText + ' ' + deg + '° ' + dir, {
+          permanent: true,
+          direction: 'center',
+          className: 'iz-mid'
+        })
+        .addTo(rulerLayer);
+
+      izDist.textContent = mText;
+      izRun.textContent = 'Бег ' + fmtMin(dist / 5.6);
+      izWalk.textContent = 'Шаг ' + fmtMin(dist / 3.0);
+      izPill.className = 'iz-pill show';
+    };
+
+    if (izBtn) {
+      izBtn.onclick = function () {
+        rulerMode = !rulerMode;
+        izBtn.className = rulerMode ? 'iz-fab on' : 'iz-fab';
+        if (!rulerMode) { clearRuler(); }
+      };
+    }
+    if (izReset) {
+      izReset.onclick = clearRuler;
+    }
+  </script>
+<script>
+// RULER_SAFE_START
+(function () {
+  var btn = document.getElementById('izRulerBtn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'izRulerBtn';
+    btn.type = 'button';
+    btn.title = 'Линейка';
+    btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 16 9 10 15 14 20 8"></polyline></svg>';
+    document.body.appendChild(btn);
+  }
+  btn.style.cssText = 'position:fixed;right:18px;bottom:44px;z-index:99999;width:44px;height:44px;border-radius:50%;border:0;background:#617f94;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,0.45);';
+
+  var pill = document.getElementById('izPill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'izPill';
+    pill.innerHTML = '<span id="izDist">0m</span><span id="izRun">Бег 00min</span><span id="izWalk">Шаг 00min</span><button id="izReset" type="button">×</button>';
+    document.body.appendChild(pill);
+  }
+  pill.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:99999;background:#617f94;color:#fff;border-radius:999px;padding:6px 14px;display:none;align-items:center;gap:14px;font:700 14px monospace;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,0.45);white-space:nowrap;';
+
+  var resetBtn = document.getElementById('izReset');
+  resetBtn.style.cssText = 'width:22px;height:22px;border-radius:50%;border:0;background:#e6edf3;color:#476275;font-weight:700;cursor:pointer;line-height:22px;text-align:center;padding:0;';
+
+  var active = false;
+  var pts = new Array();
+  var layer = L.layerGroup().addTo(map);
+
+  function fmtMin(sec) {
+    var m = Math.max(1, Math.round(sec / 60));
+    return String(m).padStart(2, '0') + 'min';
+  }
+
+  function fmtMeters(d) {
+    return Math.round(d).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + 'm';
+  }
+
+  function crossIcon() {
+    return L.divIcon({
+      className: '',
+      html: '<div style="color:#e53935;font:700 22px/22px sans-serif;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">×</div>',
+      iconSize: new Array(22, 22),
+      iconAnchor: new Array(11, 11)
+    });
+  }
+
+  function clearAll() {
+    pts = new Array();
+    layer.clearLayers();
+    pill.style.display = 'none';
+  }
+
+  function renderLine() {
+    layer.clearLayers();
+    if (pts.length === 0) {
+      pill.style.display = 'none';
+      return;
+    }
+    var a = pts[0];
+    L.marker(new Array(a.z, a.x), { icon: crossIcon(), interactive: false }).addTo(layer);
+    if (pts.length === 1) {
+      document.getElementById('izDist').textContent = '0m';
+      document.getElementById('izRun').textContent = 'Бег 00min';
+      document.getElementById('izWalk').textContent = 'Шаг 00min';
+      pill.style.display = 'flex';
+      return;
+    }
+    var b = pts[1];
+    L.marker(new Array(b.z, b.x), { icon: crossIcon(), interactive: false }).addTo(layer);
+
+    var dx = b.x - a.x;
+    var dz = b.z - a.z;
+    var dist = Math.hypot(dx, dz);
+    var deg = Math.round((Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360);
+    var dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW');
+    var dir = dirs[Math.round(deg / 45) % 8];
+    var mText = fmtMeters(dist);
+
+    L.polyline(new Array(new Array(a.z, a.x), new Array(b.z, b.x)), {
+      color: '#e53935',
+      weight: 2.4,
+      dashArray: '7, 7'
+    })
+      .bindTooltip(mText + ' ' + deg + '° ' + dir, {
+        permanent: true,
+        direction: 'center',
+        className: 'iz-mid'
+      })
+      .addTo(layer);
+
+    document.getElementById('izDist').textContent = mText;
+    document.getElementById('izRun').textContent = 'Бег ' + fmtMin(dist / 5.6);
+    document.getElementById('izWalk').textContent = 'Шаг ' + fmtMin(dist / 3.0);
+    pill.style.display = 'flex';
+  }
+
+  btn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    active = !active;
+    if (typeof rulerMode !== 'undefined') { rulerMode = active; }
+    btn.style.background = active ? '#e53935' : '#617f94';
+    document.getElementById('map').style.cursor = active ? 'crosshair' : '';
+    if (!active) { clearAll(); }
+  });
+
+  resetBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    clearAll();
+  });
+
+  map.on('click', function (e) {
+    if (!active) { return; }
+    var p = { x: Math.round(e.latlng.lng), z: Math.round(e.latlng.lat) };
+    if (pts.length >= 2) { pts = new Array(p); } else { pts.push(p); }
+    renderLine();
+  });
+})();
+// RULER_SAFE_END
+</script>
+<script>
+// EDITOR_CLOSE_START
+(function () {
+  var editor = document.getElementById('editor');
+  var bar = document.querySelector('.bar');
+  var bp = document.getElementById('bp');
+  var ba = document.getElementById('ba');
+  if (!editor || !bar) { return; }
+
+  editor.style.paddingRight = '28px';
+
+  var closeBtn = document.createElement('span');
+  closeBtn.textContent = '×';
+  closeBtn.title = 'Закрыть';
+  closeBtn.style.cssText = 'position:absolute;top:6px;right:9px;cursor:pointer;color:#aaa;font-size:18px;line-height:18px;user-select:none;';
+  editor.appendChild(closeBtn);
+
+  var openBtn = document.createElement('button');
+  openBtn.type = 'button';
+  openBtn.textContent = '+ Объект';
+  openBtn.style.display = 'none';
+  bar.appendChild(openBtn);
+
+  closeBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    editor.className = 'editor';
+    openBtn.style.display = 'inline-block';
+  });
+
+  openBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    editor.className = 'editor show';
+    openBtn.style.display = 'none';
+  });
+
+  if (bp) {
+    bp.addEventListener('click', function () {
+      openBtn.style.display = 'none';
+    });
+  }
+  if (ba) {
+    ba.addEventListener('click', function () {
+      openBtn.style.display = 'none';
+    });
+  }
+})();
+// EDITOR_CLOSE_END
+</script>
+<script>
+// SEARCH_BOX_START
+(function () {
+  var bar = document.querySelector('.bar');
+  if (!bar) { return; }
+
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'position:relative;display:inline-flex;align-items:center;margin-left:4px;';
+
+  var input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Поиск: город, квестовик...';
+  input.autocomplete = 'off';
+  input.style.cssText = 'width:190px;padding:5px 24px 5px 8px;border-radius:6px;border:1px solid #444;background:#1c1c22;color:#eee;font-size:12px;outline:none;';
+
+  var clearBtn = document.createElement('span');
+  clearBtn.textContent = '×';
+  clearBtn.title = 'Очистить';
+  clearBtn.style.cssText = 'position:absolute;right:6px;cursor:pointer;color:#999;font-size:15px;display:none;user-select:none;';
+
+  var list = document.createElement('div');
+  list.style.cssText = 'position:absolute;top:32px;left:0;width:250px;max-height:260px;overflow-y:auto;background:rgba(18,18,22,0.97);border:1px solid #383844;border-radius:7px;display:none;z-index:10000;box-shadow:0 4px 12px rgba(0,0,0,0.5);';
+
+  wrap.appendChild(input);
+  wrap.appendChild(clearBtn);
+  wrap.appendChild(list);
+  bar.appendChild(wrap);
+
+  var TYPE_LABELS = {
+    town: 'Город / деревня',
+    quest: 'Квестовик',
+    bunker: 'Бункер',
+    altar: 'Алтарь',
+    gas: 'Газовая зона',
+    rad: 'Радиация',
+    cold: 'Холодная зона',
+    dark: 'Тёмная зона',
+    psi: 'Пси-зона'
+  };
+
+  function collectItems() {
+    var out = new Array();
+    if (typeof poiData === 'undefined') { return out; }
+    (poiData.poi || new Array()).forEach(function (item, idx) {
+      out.push({
+        name: String(item.name || ''),
+        desc: String(item.desc || ''),
+        x: item.x,
+        z: item.z,
+        layerKey: item.type || 'bunker',
+        badge: TYPE_LABELS[item.type] || 'Метка',
+        ref: { kind: 'poi', index: idx }
+      });
+    });
+    (poiData.towns || new Array()).forEach(function (item) {
+      out.push({
+        name: String(item.name || ''),
+        desc: 'Населённый пункт',
+        x: item.x,
+        z: item.z,
+        layerKey: 'towns',
+        badge: TYPE_LABELS.town,
+        ref: null
+      });
+    });
+    (poiData.zones || new Array()).forEach(function (item, idx) {
+      out.push({
+        name: String(item.name || ''),
+        desc: String(item.desc || ''),
+        x: item.x,
+        z: item.z,
+        layerKey: item.type || 'gas',
+        badge: TYPE_LABELS[item.type] || 'Зона',
+        ref: { kind: 'zones', index: idx }
+      });
+    });
+    return out;
+  }
+
+  function focusItem(it) {
+    if (typeof layers !== 'undefined' && layers[it.layerKey]) {
+      layers[it.layerKey].on = true;
+      layers[it.layerKey].group.addTo(map);
+    }
+    var zNum = Number(it.z); var xNum = Number(it.x); if (!isNaN(zNum) && !isNaN(xNum)) { map.stop(); map.flyTo(new Array(zNum, xNum), 5, { animate: true, duration: 0.6 }); }
+    if (typeof showCard === 'function') {
+      showCard(it.name, it.desc || it.badge, it.x, it.z, it.ref);
+    }
+    list.style.display = 'none';
+  }
+
+  function renderResults() {
+    var q = input.value.trim().toLowerCase();
+    clearBtn.style.display = q ? 'inline' : 'none';
+    list.innerHTML = '';
+    if (!q) {
+      list.style.display = 'none';
+      return;
+    }
+    var matches = collectItems().filter(function (it) {
+      return it.name.toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 15);
+
+    if (matches.length === 0) {
+      var empty = document.createElement('div');
+      empty.textContent = 'Ничего не найдено';
+      empty.style.cssText = 'padding:8px 10px;color:#888;font-size:12px;';
+      list.appendChild(empty);
+      list.style.display = 'block';
+      return;
+    }
+
+    matches.forEach(function (it) {
+      var row = document.createElement('div');
+      row.style.cssText = 'padding:7px 10px;cursor:pointer;border-bottom:1px solid #262630;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;';
+      var title = document.createElement('span');
+      title.textContent = it.name;
+      title.style.color = '#eee';
+      var tag = document.createElement('span');
+      tag.textContent = it.badge;
+      tag.style.cssText = 'color:#9ecbff;font-size:10px;white-space:nowrap;';
+      row.appendChild(title);
+      row.appendChild(tag);
+      row.onmouseenter = function () { row.style.background = '#2a2a36'; };
+      row.onmouseleave = function () { row.style.background = 'transparent'; };
+      row.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        focusItem(it);
+      });
+      list.appendChild(row);
+    });
+    list.style.display = 'block';
+  }
+
+  input.addEventListener('input', renderResults);
+  input.addEventListener('focus', renderResults);
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      var q = input.value.trim().toLowerCase();
+      if (!q) { return; }
+      var first = collectItems().find(function (it) {
+        return it.name.toLowerCase().indexOf(q) >= 0;
+      });
+      if (first) { focusItem(first); }
+    } else if (ev.key === 'Escape') {
+      list.style.display = 'none';
+    }
+  });
+
+  clearBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    input.value = '';
+    clearBtn.style.display = 'none';
+    list.style.display = 'none';
+  });
+
+  document.addEventListener('click', function (ev) {
+    if (!wrap.contains(ev.target)) {
+      list.style.display = 'none';
+    }
+  });
+})();
+// SEARCH_BOX_END
+</script>
+
+<script>
+// GH_SAVE_START
+(function () {
+  var GH_OWNER = 'Dorach12';
+  var GH_REPO = 'dayz-atlas';
+  var GH_PATH = 'data/poi.json';
+  var ba = document.getElementById('ba');
+
+  if (ba) {
+    ba.addEventListener('click', function (ev) {
+      if (sessionStorage.getItem('ghToken')) { return; }
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      var tok = prompt('Токен GitHub для сохранения меток:');
+      if (!tok || !tok.trim()) { return; }
+      sessionStorage.setItem('ghToken', tok.trim());
+      ba.click();
+    }, true);
+  }
+
+  window.savePoiData = function (msg) {
+    var edStatus = document.getElementById('edStatus');
+    var tok = sessionStorage.getItem('ghToken') || '';
+    if (!tok) {
+      edStatus.style.color = '#ff7b72';
+      edStatus.textContent = 'Нет токена GitHub';
+      return;
+    }
+    var url = 'https://' + 'api.' + 'github' + '.com/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_PATH;
+    var headers = {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': 'Bearer ' + tok,
+      'Content-Type': 'application/json'
+    };
+    fetch(url, { headers: headers })
+      .then(function (r) { return r.ok ? r.json() : { sha: null }; })
+      .then(function (meta) {
+        var jsonText = JSON.stringify(poiData, null, 2);
+        var bytes = new TextEncoder().encode(jsonText);
+        var bin = '';
+        for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+        var body = { message: 'Update poi.json', content: btoa(bin) };
+        if (meta && meta.sha) { body.sha = meta.sha; }
+        return fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
+      })
+      .then(function (r) {
+        if (!r.ok) { throw new Error('HTTP ' + r.status); }
+        edStatus.style.color = '#56d364';
+        edStatus.textContent = msg + ' (обновится через ~30 сек)';
+      })
+      .catch(function (err) {
+        edStatus.style.color = '#ff7b72';
+        edStatus.textContent = 'Ошибка GitHub: ' + err.message;
+      });
+  };
+})();
+// GH_SAVE_END
+</script>
+</body>
+</html>
