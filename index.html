@@ -427,14 +427,22 @@
     var map = L.map('map', {
       crs: crs,
       minZoom: 0,
-      maxZoom: 5,
+      maxNativeZoom: 7,
+      maxZoom: 8,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 2,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
 
-    L.tileLayer('tiles/chernarus/{z}/{x}/{y}.jpg', {
+    L.tileLayer('tiles/topo/{z}/{x}/{y}.webp', {
       minZoom: 0,
-      maxZoom: 5,
+      maxNativeZoom: 7,
+      maxZoom: 8,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 2,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1257,70 +1265,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   window.addEventListener('resize', lockToScreen);
 })();
 // FIT_LOCK_END
-</script>
-<script>
-// MAP_STYLE_SWITCH_START
-(function () {
-  var panel = document.getElementById('panel');
-  var mapEl = document.getElementById('map');
-  if (!panel || !mapEl) { return; }
-
-  var wrap = document.createElement('div');
-  wrap.style.cssText = 'display:flex;gap:4px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #333;';
-
-  var btnSat = document.createElement('button');
-  btnSat.type = 'button';
-  btnSat.textContent = 'Спутник';
-
-  var btnGfx = document.createElement('button');
-  btnGfx.type = 'button';
-  btnGfx.textContent = 'Графичная';
-
-  var satUrl = 'tiles/chernarus/{z}/{x}/{y}.jpg';
-  var topoUrl = 'tiles/topo/{z}/{x}/{y}.jpg';
-  var baseLayer = null;
-
-  function findBaseLayer() {
-    if (baseLayer) { return baseLayer; }
-    if (typeof map === 'undefined' || !map.eachLayer) { return null; }
-    map.eachLayer(function (layer) {
-      if (!baseLayer && layer instanceof L.TileLayer && typeof layer._url === 'string' && layer._url.indexOf('tiles/') !== -1) {
-        baseLayer = layer;
-      }
-    });
-    return baseLayer;
-  }
-
-  function applyStyle(mode) {
-    var isGfx = mode === 'graphic';
-    mapEl.classList.remove('topo-mode', 'sat-mode', 'graphic-mode');
-    mapEl.classList.add(isGfx ? 'topo-mode' : 'sat-mode');
-
-    var layer = findBaseLayer();
-    if (layer && typeof layer.setUrl === 'function') {
-      var targetUrl = isGfx ? topoUrl : satUrl;
-      if (layer._url !== targetUrl) {
-        layer.setUrl(targetUrl);
-      }
-    }
-
-    btnSat.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#2b2b34' : '#3b82f6') + ';';
-    btnGfx.style.cssText = 'flex:1;padding:5px 6px;border:0;border-radius:5px;cursor:pointer;font-size:12px;color:#fff;background:' + (isGfx ? '#3b82f6' : '#2b2b34') + ';';
-    try { localStorage.setItem('atlasMapStyle', mode); } catch (e) {}
-  }
-
-  btnSat.onclick = function () { applyStyle('sat'); };
-  btnGfx.onclick = function () { applyStyle('graphic'); };
-
-  wrap.appendChild(btnSat);
-  wrap.appendChild(btnGfx);
-  panel.insertBefore(wrap, panel.firstChild);
-
-  var saved = 'sat';
-  try { saved = localStorage.getItem('atlasMapStyle') || 'sat'; } catch (e) {}
-  applyStyle(saved);
-})();
-// MAP_STYLE_SWITCH_END
 </script>
 <script>
 // COORD_SEARCH_START
