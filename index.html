@@ -1298,5 +1298,68 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 })();
 // MAP_STYLE_SWITCH_END
 </script>
+<script>
+// COORD_SEARCH_START
+(function () {
+  var input = document.querySelector('.bar input[type="text"]');
+  if (!input || typeof map === 'undefined') { return; }
+
+  var tempLayer = L.layerGroup().addTo(map);
+
+  function parseCoords(text) {
+    var clean = String(text || '').trim();
+    var m = clean.match(/^(?:x\s*[:=]?\s*)?(-?\d+(?:[.,]\d+)?)\s*[,;\s]+\s*(?:[zy]\s*[:=]?\s*)?(-?\d+(?:[.,]\d+)?)$/i);
+    if (!m) { return null; }
+    var x = Math.round(parseFloat(m[1].replace(',', '.')));
+    var z = Math.round(parseFloat(m[2].replace(',', '.')));
+    if (isNaN(x) || isNaN(z) || x < 0 || x > 15360 || z < 0 || z > 15360) {
+      return null;
+    }
+    return { x: x, z: z };
+  }
+
+  function jumpToCoords(pt) {
+    tempLayer.clearLayers();
+    L.circleMarker(new Array(pt.z, pt.x), {
+      radius: 8,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: '#00e5ff',
+      fillOpacity: 0.9
+    })
+      .bindTooltip('X ' + pt.x + ' / Z ' + pt.z, {
+        permanent: true,
+        direction: 'top',
+        offset: new Array(0, -8),
+        className: 'badge'
+      })
+      .addTo(tempLayer);
+
+    map.stop();
+    map.flyTo(new Array(pt.z, pt.x), 5, { animate: true, duration: 0.6 });
+    if (typeof showCard === 'function') {
+      showCard('Координаты', 'Временная метка поиска (очищается крестиком в поиске)', pt.x, pt.z, null);
+    }
+  }
+
+  input.placeholder = 'Город, квестовик или X Z';
+
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') { return; }
+    var pt = parseCoords(input.value);
+    if (!pt) { return; }
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    jumpToCoords(pt);
+  }, true);
+
+  input.addEventListener('input', function () {
+    if (!input.value.trim()) {
+      tempLayer.clearLayers();
+    }
+  });
+})();
+// COORD_SEARCH_END
+</script>
 </body>
 </html>
