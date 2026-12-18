@@ -1567,159 +1567,125 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   });
 })();
 // PLACES_EN_SEARCH_END
+
+// HIDE_TOWNS_TOGGLE_START
+(function () {
+  function removeTownsRow() {
+    var panel = document.getElementById('panel');
+    if (!panel) { return; }
+    var inputs = panel.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < inputs.length; i++) {
+      var cb = inputs[i];
+      var row = cb.closest('label') || cb.parentElement;
+      if (!row) { continue; }
+      var txt = String(row.textContent || '').trim();
+      if (txt === 'Города' || (txt.indexOf('Города') !== -1 && txt.length <= 16)) {
+        row.style.display = 'none';
+      }
+    }
+  }
+  removeTownsRow();
+  setTimeout(removeTownsRow, 300);
+  setTimeout(removeTownsRow, 1200);
+})();
+// HIDE_TOWNS_TOGGLE_END
 // PLACES_LAYER_END
 </script>
 <script>
-// ADMIN_COORDS_PLACE_START
+// INLINE_ADD_COORDS_START
 (function () {
   if (typeof map === 'undefined') { return; }
 
-  function hasAdminToken() {
-    try {
-      for (var i = 0; i < sessionStorage.length; i++) {
-        var val = String(sessionStorage.getItem(sessionStorage.key(i)) || '');
-        if (val.indexOf('github_pat_') !== -1 || val.indexOf('ghp_') !== -1) {
-          return true;
+  function findAddCard() {
+    var nodes = document.querySelectorAll('div, section, form');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.dataset && el.dataset.coordsInjected === '1') { return el; }
+      var txt = String(el.textContent || '');
+      if (txt.indexOf('Добавление объекта') !== -1 && txt.indexOf('Радиус зоны') !== -1 && el.querySelector('select') && el.querySelector('input')) {
+        if (el.offsetWidth > 180 && el.offsetWidth < 460) {
+          return el;
         }
       }
-    } catch (e) {}
-    return false;
+    }
+    return null;
   }
 
-  var zonePreviewLayer = L.layerGroup().addTo(map);
+  function inject() {
+    var card = findAddCard();
+    if (!card || card.dataset.coordsInjected === '1') { return; }
+    card.dataset.coordsInjected = '1';
 
-  var wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9998;font:12px/1.35 system-ui,-apple-system,sans-serif;display:none;flex-direction:column;align-items:flex-end;gap:6px;';
-  L.DomEvent.disableClickPropagation(wrap);
-  L.DomEvent.disableScrollPropagation(wrap);
+    var box = document.createElement('div');
+    box.style.cssText = 'margin:8px 0;padding-top:8px;border-top:1px solid #333;display:flex;flex-direction:column;gap:6px;';
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
 
-  var toggleBtn = document.createElement('button');
-  toggleBtn.type = 'button';
-  toggleBtn.textContent = '+ По координатам';
-  toggleBtn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:6px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.35);';
+    var lbl = document.createElement('div');
+    lbl.textContent = 'Координаты X / Z (0..15360)';
+    lbl.style.cssText = 'font-size:12px;color:#cbd5e1;';
 
-  var form = document.createElement('div');
-  form.style.cssText = 'display:none;width:246px;background:rgba(20,22,28,.95);color:#f3f4f6;border:1px solid #374151;border-radius:8px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.5);flex-direction:column;gap:7px;';
+    var row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
 
-  var head = document.createElement('div');
-  head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-weight:700;';
-  head.textContent = 'Поставить по X Z';
-
-  var closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.textContent = '×';
-  closeBtn.style.cssText = 'background:transparent;color:#9ca3af;border:0;font-size:16px;line-height:1;cursor:pointer;padding:0 2px;';
-  closeBtn.onclick = function () { form.style.display = 'none'; };
-  head.appendChild(closeBtn);
-
-  function makeInput(placeholder, type, value) {
-    var el = document.createElement('input');
-    el.type = type || 'text';
-    el.placeholder = placeholder;
-    if (value !== undefined) { el.value = value; }
-    el.style.cssText = 'width:100%;box-sizing:border-box;background:#111827;color:#fff;border:1px solid #374151;border-radius:5px;padding:5px 7px;font-size:12px;';
-    return el;
-  }
-
-  var modeSel = document.createElement('select');
-  modeSel.style.cssText = 'width:100%;box-sizing:border-box;background:#111827;color:#fff;border:1px solid #374151;border-radius:5px;padding:5px 7px;font-size:12px;';
-  modeSel.innerHTML = '<option value="marker">Метка (точка)</option><option value="zone">Зона (круг, радиус в м)</option>';
-
-  var rowXZ = document.createElement('div');
-  rowXZ.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
-  var inpX = makeInput('X (0..15360)', 'number');
-  var inpZ = makeInput('Z (0..15360)', 'number');
-  rowXZ.appendChild(inpX);
-  rowXZ.appendChild(inpZ);
-
-  var inpName = makeInput('Название (для зоны / подсказки)', 'text');
-  var inpRadius = makeInput('Радиус зоны (м)', 'number', '250');
-  var inpColor = makeInput('Цвет зоны', 'color', '#ef4444');
-  inpColor.style.height = '28px';
-  inpColor.style.padding = '2px';
-
-  var zoneRow = document.createElement('div');
-  zoneRow.style.cssText = 'display:none;grid-template-columns:1fr 56px;gap:6px;align-items:center;';
-  zoneRow.appendChild(inpRadius);
-  zoneRow.appendChild(inpColor);
-
-  modeSel.onchange = function () {
-    zoneRow.style.display = (modeSel.value === 'zone') ? 'grid' : 'none';
-  };
-
-  var msg = document.createElement('div');
-  msg.style.cssText = 'font-size:11px;color:#9ca3af;min-height:14px;';
-
-  var placeBtn = document.createElement('button');
-  placeBtn.type = 'button';
-  placeBtn.textContent = 'Поставить на карту';
-  placeBtn.style.cssText = 'width:100%;background:#16a34a;color:#fff;border:0;border-radius:5px;padding:6px 8px;cursor:pointer;font-weight:600;font-size:12px;';
-
-  placeBtn.onclick = function () {
-    var x = parseFloat(String(inpX.value || '').replace(',', '.'));
-    var z = parseFloat(String(inpZ.value || '').replace(',', '.'));
-    if (isNaN(x) || isNaN(z) || x < 0 || x > 15360 || z < 0 || z > 15360) {
-      msg.textContent = 'Укажите X и Z в пределах 0..15360';
-      return;
+    function mkInput(ph) {
+      var inp = document.createElement('input');
+      inp.type = 'number';
+      inp.placeholder = ph;
+      inp.style.cssText = 'width:100%;box-sizing:border-box;background:#111318;color:#fff;border:1px solid #3f3f46;border-radius:6px;padding:6px 8px;font-size:13px;';
+      return inp;
     }
 
-    var ll = L.latLng(z, x);
-    var title = String(inpName.value || '').trim();
-    map.setView(ll, Math.max(map.getZoom(), 5), { animate: false });
+    var inpX = mkInput('X (напр. 6398)');
+    var inpZ = mkInput('Z (напр. 8672)');
+    row.appendChild(inpX);
+    row.appendChild(inpZ);
 
-    if (modeSel.value === 'zone') {
-      var r = parseFloat(String(inpRadius.value || '').replace(',', '.'));
-      if (isNaN(r) || r <= 0) {
-        msg.textContent = 'Укажите радиус больше 0 м';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Поставить по X Z';
+    btn.style.cssText = 'width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:13px;font-weight:600;cursor:pointer;';
+
+    var err = document.createElement('div');
+    err.style.cssText = 'font-size:11px;color:#f87171;min-height:0;';
+
+    btn.onclick = function () {
+      var x = parseFloat(String(inpX.value || '').replace(',', '.'));
+      var z = parseFloat(String(inpZ.value || '').replace(',', '.'));
+      if (isNaN(x) || isNaN(z) || x < 0 || x > 15360 || z < 0 || z > 15360) {
+        err.textContent = 'Введите X и Z от 0 до 15360';
         return;
       }
-      var col = inpColor.value || '#ef4444';
-      var circle = L.circle(ll, {
-        radius: r,
-        color: col,
-        weight: 2,
-        fillColor: col,
-        fillOpacity: 0.22
-      }).addTo(zonePreviewLayer);
-      circle.bindPopup((title ? '<b>' + title + '</b><br>' : '') + 'Зона: ' + Math.round(x) + ' / ' + Math.round(z) + ', R = ' + Math.round(r) + ' м');
+      err.textContent = '';
+      var ll = L.latLng(z, x);
+      map.setView(ll, Math.max(map.getZoom(), 5), { animate: false });
       map.fire('click', {
         latlng: ll,
         layerPoint: map.latLngToLayerPoint(ll),
         containerPoint: map.latLngToContainerPoint(ll)
       });
-      msg.textContent = 'Зона поставлена: ' + Math.round(x) + ' / ' + Math.round(z) + ' (R=' + Math.round(r) + ' м)';
+    };
+
+    box.appendChild(lbl);
+    box.appendChild(row);
+    box.appendChild(btn);
+    box.appendChild(err);
+
+    var inputs = card.querySelectorAll('input');
+    var lastInput = inputs[inputs.length - 1];
+    if (lastInput && lastInput.parentElement && lastInput.parentElement.parentElement === card) {
+      lastInput.parentElement.insertAdjacentElement('afterend', box);
+    } else if (lastInput && lastInput.parentElement === card) {
+      lastInput.insertAdjacentElement('afterend', box);
     } else {
-      map.fire('click', {
-        latlng: ll,
-        layerPoint: map.latLngToLayerPoint(ll),
-        containerPoint: map.latLngToContainerPoint(ll)
-      });
-      msg.textContent = 'Точка передана в форму: ' + Math.round(x) + ' / ' + Math.round(z);
+      card.appendChild(box);
     }
-  };
-
-  toggleBtn.onclick = function () {
-    form.style.display = (form.style.display === 'none') ? 'flex' : 'none';
-  };
-
-  form.appendChild(head);
-  form.appendChild(modeSel);
-  form.appendChild(rowXZ);
-  form.appendChild(inpName);
-  form.appendChild(zoneRow);
-  form.appendChild(placeBtn);
-  form.appendChild(msg);
-  wrap.appendChild(form);
-  wrap.appendChild(toggleBtn);
-  document.body.appendChild(wrap);
-
-  function syncAuth() {
-    wrap.style.display = hasAdminToken() ? 'flex' : 'none';
   }
-  syncAuth();
-  setInterval(syncAuth, 1000);
+
+  inject();
+  setInterval(inject, 400);
 })();
-// ADMIN_COORDS_PLACE_END
+// INLINE_ADD_COORDS_END
 </script>
 </body>
 </html>
