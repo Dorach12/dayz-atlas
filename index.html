@@ -158,8 +158,9 @@
       font: 700 12px sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
       white-space: nowrap;
     }
-          .topo-mode .leaflet-tile-pane {
+              .topo-mode .leaflet-tile-pane {
       filter: brightness(1.18) contrast(0.95) saturate(1.25);
+      image-rendering: pixelated;
     }
   </style>
 </head>
@@ -419,16 +420,14 @@
     var map = L.map('map', {
       crs: crs,
       minZoom: 0,
-      maxZoom: 7,
-      maxNativeZoom: 5,
+      maxZoom: 5,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
 
     L.tileLayer('tiles/chernarus/{z}/{x}/{y}.png', {
       minZoom: 0,
-      maxZoom: 7,
-      maxNativeZoom: 5,
+      maxZoom: 5,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1232,6 +1231,25 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   };
 })();
 // GH_SAVE_END
+</script>
+<script>
+// FIT_LOCK_START
+(function () {
+  if (typeof map === 'undefined' || typeof bounds === 'undefined') { return; }
+  function lockToScreen() {
+    var z = map.getBoundsZoom(bounds, true);
+    map.setMinZoom(z);
+    if (map.getZoom() < z) {
+      map.setZoom(z, { animate: false });
+    }
+  }
+  map.whenReady(function () {
+    lockToScreen();
+    map.fitBounds(bounds, { animate: false });
+  });
+  window.addEventListener('resize', lockToScreen);
+})();
+// FIT_LOCK_END
 </script>
 </body>
 </html>
