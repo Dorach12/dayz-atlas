@@ -158,9 +158,22 @@
       font: 700 12px sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
       white-space: nowrap;
     }
+      .topo-mode .leaflet-tile-pane {
+      filter: url(#topoPoster) brightness(1.16) contrast(1.08) saturate(1.45);
+    }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute">
+    <filter id="topoPoster">
+      <feGaussianBlur stdDeviation="0.9" result="soft"/>
+      <feComponentTransfer in="soft">
+        <feFuncR type="discrete" tableValues="0.08 0.24 0.42 0.60 0.78 0.93"/>
+        <feFuncG type="discrete" tableValues="0.12 0.30 0.48 0.66 0.82 0.95"/>
+        <feFuncB type="discrete" tableValues="0.14 0.32 0.48 0.65 0.82 0.96"/>
+      </feComponentTransfer>
+    </filter>
+  </svg>
   <div class="bar">
     <b>Chernarus</b>
     <button id="bp" class="on">Игрок</button>
@@ -228,7 +241,7 @@
     <span id="izWalk">00min</span>
     <button id="izReset" class="iz-x" title="Сбросить">×</button>
   </div>
-  <div id="map"></div>
+  <div id="map" class="topo-mode"></div>
   <div id="hud" class="hud">X — Z — | квадрат — | зум —</div>
 
   <script src="leaflet.js">    var rulerMode = false;
@@ -416,14 +429,16 @@
     var map = L.map('map', {
       crs: crs,
       minZoom: 0,
-      maxZoom: 5,
+      maxZoom: 7,
+      maxNativeZoom: 5,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
 
     L.tileLayer('tiles/chernarus/{z}/{x}/{y}.png', {
       minZoom: 0,
-      maxZoom: 5,
+      maxZoom: 7,
+      maxNativeZoom: 5,
       bounds: bounds,
       noWrap: true,
       tms: false
