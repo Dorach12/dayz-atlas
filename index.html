@@ -1480,7 +1480,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   function loadLandmarks() {
     if (loaded) { return; }
     loaded = true;
-    fetch('data/landmarks.json?v=1797671880')
+    fetch('data/landmarks.json?v=1797672183')
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         allItems = Array.isArray(list) ? list : [];
