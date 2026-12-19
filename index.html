@@ -438,7 +438,7 @@
     var map = L.map('map', {
       crs: crs,
       preferCanvas: true,
-      minZoom: 0,
+      minZoom: -1,
       maxNativeZoom: 7,
       maxZoom: 8,
       updateWhenZooming: false,
@@ -449,7 +449,8 @@
     });
 
     L.tileLayer('tiles/topo/{z}/{x}/{y}.webp', {
-      minZoom: 0,
+      minNativeZoom: 0,
+      minZoom: -1,
       maxNativeZoom: 7,
       maxZoom: 8,
       updateWhenZooming: false,
@@ -1265,7 +1266,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   if (typeof map === 'undefined' || typeof bounds === 'undefined') { return; }
   function lockToScreen() {
     var z = map.getBoundsZoom(bounds, true);
-    map.setMinZoom(z);
+    
     if (map.getZoom() < z) {
       map.setZoom(z, { animate: false });
     }
