@@ -1490,7 +1490,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   }
 
-  fetch('data/places.json')
+  fetch('data/places.json?v=1797669361')
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (list) {
       list.forEach(function (p) {
@@ -1533,36 +1533,80 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
 // PLACES_EN_SEARCH_START
 (function () {
-  var input = document.querySelector('.bar input[type="text"]');
+  var input = document.querySelector('.bar input[type="text"], input[type="search"]');
   if (!input || typeof map === 'undefined') { return; }
 
   var placesCache = [];
-  fetch('data/places.json')
+  fetch('data/places.json?v=1797669361')
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (list) { placesCache = Array.isArray(list) ? list : []; })
     .catch(function () {});
 
-  input.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Enter') { return; }
-    var q = String(input.value || '').trim().toLowerCase();
-    if (!q || placesCache.length === 0) { return; }
+  function norm(s) {
+    return String(s || '').trim().toLowerCase().replace(/ё/g, 'е');
+  }
 
-    var exact = null;
-    var partial = null;
+  function findMatches(q) {
+    var nq = norm(q);
+    if (!nq) { return []; }
+    var exact = [];
+    var part = [];
     for (var i = 0; i < placesCache.length; i++) {
       var p = placesCache[i];
-      var ru = String(p.ru || '').toLowerCase();
-      var en = String(p.en || '').toLowerCase();
-      if (ru === q || en === q) { exact = p; break; }
-      if (!partial && (ru.indexOf(q) !== -1 || en.indexOf(q) !== -1)) {
-        partial = p;
-      }
+      var ru = norm(p.ru);
+      var en = norm(p.en);
+      if (ru === nq || en === nq) { exact.push(p); }
+      else if (ru.indexOf(nq) !== -1 || en.indexOf(nq) !== -1) { part.push(p); }
     }
+    return exact.concat(part).slice(0, 8);
+  }
 
-    var target = exact || partial;
-    if (target) {
-      var zoom = (target.k === 'city') ? 4 : (target.k === 'town' ? 5 : 6);
-      map.flyTo(L.latLng(target.z, target.x), Math.max(map.getZoom(), zoom));
+  function goToPlace(p) {
+    var z = (p.k === 'city') ? 4 : (p.k === 'town' ? 5 : 6);
+    map.flyTo(L.latLng(p.z, p.x), Math.max(map.getZoom(), z));
+  }
+
+  var drop = document.createElement('div');
+  drop.style.cssText = 'position:fixed;z-index:10000;background:#181a20;border:1px solid #3f3f46;border-radius:6px;display:none;max-height:220px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.55);font:12px system-ui,sans-serif;';
+  document.body.appendChild(drop);
+
+  function positionDrop() {
+    var r = input.getBoundingClientRect();
+    drop.style.left = r.left + 'px';
+    drop.style.top = (r.bottom + 4) + 'px';
+    drop.style.width = Math.max(200, r.width) + 'px';
+  }
+
+  input.addEventListener('input', function () {
+    var list = findMatches(input.value);
+    drop.innerHTML = '';
+    if (!list.length) { drop.style.display = 'none'; return; }
+    positionDrop();
+    list.forEach(function (p) {
+      var row = document.createElement('div');
+      row.textContent = p.ru + (p.en ? ' (' + p.en + ')' : '');
+      row.style.cssText = 'padding:6px 9px;color:#f3f4f6;cursor:pointer;border-bottom:1px solid #27272a;';
+      row.onmousedown = function (ev) {
+        ev.preventDefault();
+        input.value = p.ru;
+        drop.style.display = 'none';
+        goToPlace(p);
+      };
+      drop.appendChild(row);
+    });
+    drop.style.display = 'block';
+  });
+
+  input.addEventListener('blur', function () {
+    setTimeout(function () { drop.style.display = 'none'; }, 150);
+  });
+
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') { return; }
+    var list = findMatches(input.value);
+    if (list.length) {
+      drop.style.display = 'none';
+      goToPlace(list[0]);
     }
   });
 })();
