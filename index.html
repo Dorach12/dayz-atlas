@@ -1334,11 +1334,8 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
-  try { localStorage.removeItem('lmCal'); } catch (e) {}
-  var CAL = { sx: 1, sz: 1, ox: 0, oz: 0 };
-
   function toLatLng(x, z) {
-    return L.latLng(z * CAL.sz + CAL.oz, x * CAL.sx + CAL.ox);
+    return L.latLng(z, x);
   }
 
   function showLightbox(src, title) {
@@ -1354,14 +1351,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     ov.appendChild(cap);
     ov.onclick = function () { ov.remove(); };
     document.body.appendChild(ov);
-  }
-
-  var prefetched = {};
-  function prefetch(src) {
-    if (!src || prefetched[src]) { return; }
-    prefetched[src] = true;
-    var im = new Image();
-    im.src = src;
   }
 
   function buildPopup(item) {
@@ -1412,7 +1401,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     return card;
   }
 
-    var renderer = L.canvas({ padding: 0.1 });
+  var renderer = L.canvas({ padding: 0.1 });
   var layer = L.layerGroup();
   var allItems = [];
   var loaded = false;
@@ -1465,26 +1454,11 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
         allItems = Array.isArray(list) ? list : [];
         drawViewport();
       })
-      .catch(function () {});
+      .catch(function () { loaded = false; });
   }
 
   map.on('zoomend moveend', drawViewport);
   drawViewport();
-      })
-      .catch(function () {});
-  }
-
-  function syncVisibility() {
-    if (map.getZoom() >= 5) {
-      loadLandmarks();
-      if (!map.hasLayer(layer)) { map.addLayer(layer); }
-    } else if (map.hasLayer(layer)) {
-      map.removeLayer(layer);
-    }
-  }
-
-  map.on('zoomend', syncVisibility);
-  syncVisibility();
 })();
 // LANDMARKS_LAYER_END
 </script>
