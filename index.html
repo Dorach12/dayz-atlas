@@ -1786,7 +1786,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   inject();
-  setInterval(function () { if (document.body && document.body.textContent.indexOf("Добавление объекта") !== -1) { inject(); } }, 1500);
+  setInterval(function () { if (document.querySelector(".leaflet-popup select")) { inject(); } }, 1500);
 })();
 // INLINE_ADD_COORDS_END
 </script>
@@ -1794,11 +1794,9 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 // TIERS_LAYER_START
 (function () {
   if (typeof map === 'undefined') { return; }
-
   var panel = document.getElementById('panel');
   if (!panel) { return; }
 
-  var boundsTiers = [[0, 0], [15360, 15360]];
   var meta = [
     { id: 1, label: 'T1', color: '#16a34a', file: 'img/tier_1.png' },
     { id: 2, label: 'T2', color: '#facc15', file: 'img/tier_2.png' },
@@ -1818,8 +1816,57 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   } catch (e) {}
 
-  var overlays = {};
-  var btns = {};
+  var imgs = {};
+  var readyCount = 0;
+
+  var TierGrid = L.GridLayer.extend({
+    createTile: function (coords) {
+      var tile = document.createElement('canvas');
+      var size = this.getTileSize();
+      tile.width = size.x;
+      tile.height = size.y;
+      var ctx = tile.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      var nwPoint = coords.scaleBy(size);
+      var sePoint = nwPoint.add(size);
+      var nw = map.unproject(nwPoint, coords.z);
+      var se = map.unproject(sePoint, coords.z);
+
+      var w = 15360;
+      var sx = (nw.lng / w) * 1024;
+      var sy = ((w - nw.lat) / w) * 1024;
+      var sw = ((se.lng - nw.lng) / w) * 1024;
+      var sh = ((nw.lat - se.lat) / w) * 1024;
+
+      if (sw > 0 && sh > 0) {
+        ctx.globalAlpha = 0.88;
+        for (var i = 0; i < meta.length; i++) {
+          var id = meta[i].id;
+          var im = imgs[id];
+          if (state[id] && im && im.complete && im.naturalWidth > 0) {
+            ctx.drawImage(im, sx, sy, sw, sh, 0, 0, size.x, size.y);
+          }
+        }
+      }
+      return tile;
+    }
+  });
+
+  var gridLayer = new TierGrid({ pane: 'overlayPane', updateWhenZooming: false });
+
+  function ensureImages() {
+    meta.forEach(function (m) {
+      if (imgs[m.id]) { return; }
+      var im = new Image();
+      im.onload = function () {
+        readyCount++;
+        if (cb.checked) { gridLayer.redraw(); }
+      };
+      im.src = m.file;
+      imgs[m.id] = im;
+    });
+  }
 
   var wrap = document.createElement('div');
   wrap.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid #333;font-size:12px;color:#e5e7eb;';
@@ -1836,17 +1883,19 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   var btnRow = document.createElement('div');
   btnRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;';
+  var btns = {};
 
   function render() {
+    if (cb.checked) {
+      ensureImages();
+      if (!map.hasLayer(gridLayer)) { gridLayer.addTo(map); }
+      else { gridLayer.redraw(); }
+    } else if (map.hasLayer(gridLayer)) {
+      map.removeLayer(gridLayer);
+    }
     for (var i = 0; i < meta.length; i++) {
       var m = meta[i];
-      var ov = overlays[m.id];
       var active = Boolean(state[m.id]);
-      if (cb.checked && active) {
-        if (!map.hasLayer(ov)) { ov.addTo(map); }
-      } else if (map.hasLayer(ov)) {
-        map.removeLayer(ov);
-      }
       var b = btns[m.id];
       b.style.opacity = active ? '1' : '0.35';
       b.style.borderColor = active ? m.color : '#3f3f46';
@@ -1859,10 +1908,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   meta.forEach(function (m) {
-    overlays[m.id] = L.imageOverlay(m.file, boundsTiers, {
-      opacity: 0.88,
-      interactive: false
-    });
     var b = document.createElement('button');
     b.type = 'button';
     b.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #3f3f46;border-radius:5px;color:#f3f4f6;font-size:11px;font-weight:700;cursor:pointer;';
