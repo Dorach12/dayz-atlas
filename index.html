@@ -1364,6 +1364,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   var icons = {
+    car: makeCircleIcon('#ea580c', '<path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H9v1.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V17H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h0zm2.2 0h9.6l-1-3H8.2l-1 3zM7.5 13a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm9 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/>'),
     fire: makeCircleIcon('#dc2626', '<path d="M10 3h4v2h1a4 4 0 0 1 4 4v2h-2V9a2 2 0 0 0-2-2h-1v1.2A3.5 3.5 0 0 1 16 11.5V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-8.5a3.5 3.5 0 0 1 2-3.3V7H9.2L7 8.6 5.8 7 8.5 5H10V3z"/>'),
     police: makeCircleIcon('#b91c1c', '<path d="M12 2v3M4.9 4.9l2.1 2.1M19.1 4.9L17 7M7 15a5 5 0 0 1 10 0v2H7v-2zm-2 3h14v2H5v-2z"/>'),
     med: makeCircleIcon('#9c14a6', '<g stroke="#ffffff" stroke-width="4.2" stroke-linecap="butt"><line x1="12" y1="3.5" x2="12" y2="20.5"/><line x1="4.6" y1="7.75" x2="19.4" y2="16.25"/><line x1="19.4" y1="7.75" x2="4.6" y2="16.25"/></g>'),
@@ -1372,6 +1373,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   function getSpecialIcon(cls) {
     var s = String(cls || '');
+    if (!/busstation|busstop|heli/i.test(s) && /wreck|sed01|sed02|hatchback|offroad|lada|uaz|volga|s1023|truck|v3s|ural|ikarus|caravan/i.test(s)) { return icons.car; }
     if (/firestation|fire_station|firehouse|firedep|fire/i.test(s)) { return icons.fire; }
     if (/police|militsiya|prison/i.test(s)) { return icons.police; }
     if (/hospital|clinic|medical|staroflife/i.test(s)) { return icons.med; }
