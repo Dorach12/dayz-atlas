@@ -1728,13 +1728,31 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
-  var overlay = L.imageOverlay('img/tiers_overlay.png', [[0, 0], [15360, 15360]], {
-    opacity: 0.75,
-    interactive: false
-  });
-
   var panel = document.getElementById('panel');
   if (!panel) { return; }
+
+  var boundsTiers = [[0, 0], [15360, 15360]];
+  var meta = [
+    { id: 1, label: 'T1', color: '#16a34a', file: 'img/tier_1.png' },
+    { id: 2, label: 'T2', color: '#facc15', file: 'img/tier_2.png' },
+    { id: 3, label: 'T3', color: '#f97316', file: 'img/tier_3.png' },
+    { id: 4, label: 'T4', color: '#dc2626', file: 'img/tier_4.png' }
+  ];
+
+  var state = { 1: true, 2: true, 3: true, 4: true };
+  var masterOn = false;
+  try {
+    masterOn = localStorage.getItem('atlasShowTiers') === '1';
+    var saved = JSON.parse(localStorage.getItem('atlasTierMask') || 'null');
+    if (saved && typeof saved === 'object') {
+      for (var k = 1; k <= 4; k++) {
+        if (typeof saved[k] === 'boolean') { state[k] = saved[k]; }
+      }
+    }
+  } catch (e) {}
+
+  var overlays = {};
+  var btns = {};
 
   var wrap = document.createElement('div');
   wrap.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid #333;font-size:12px;color:#e5e7eb;';
@@ -1744,37 +1762,64 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   var cb = document.createElement('input');
   cb.type = 'checkbox';
-  try { cb.checked = localStorage.getItem('atlasShowTiers') === '1'; } catch (e) {}
+  cb.checked = masterOn;
 
   var title = document.createElement('span');
   title.textContent = 'Тиры лута (1–4)';
 
-  var legend = document.createElement('div');
-  legend.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:10px;opacity:.9;';
-  legend.innerHTML =
-    '<span><i style="display:inline-block;width:8px;height:8px;background:#22c55e;border-radius:2px;margin-right:3px;"></i>T1</span>' +
-    '<span><i style="display:inline-block;width:8px;height:8px;background:#eab308;border-radius:2px;margin-right:3px;"></i>T2</span>' +
-    '<span><i style="display:inline-block;width:8px;height:8px;background:#f97316;border-radius:2px;margin-right:3px;"></i>T3</span>' +
-    '<span><i style="display:inline-block;width:8px;height:8px;background:#ef4444;border-radius:2px;margin-right:3px;"></i>T4</span>';
+  var btnRow = document.createElement('div');
+  btnRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;';
 
-  function sync() {
-    if (cb.checked) {
-      if (!map.hasLayer(overlay)) { overlay.addTo(map); }
-      legend.style.display = 'flex';
-    } else {
-      if (map.hasLayer(overlay)) { map.removeLayer(overlay); }
-      legend.style.display = 'none';
+  function render() {
+    for (var i = 0; i < meta.length; i++) {
+      var m = meta[i];
+      var ov = overlays[m.id];
+      var active = Boolean(state[m.id]);
+      if (cb.checked && active) {
+        if (!map.hasLayer(ov)) { ov.addTo(map); }
+      } else if (map.hasLayer(ov)) {
+        map.removeLayer(ov);
+      }
+      var b = btns[m.id];
+      b.style.opacity = active ? '1' : '0.35';
+      b.style.borderColor = active ? m.color : '#3f3f46';
+      b.style.background = active ? 'rgba(255,255,255,0.1)' : 'rgba(17,24,39,0.7)';
     }
-    try { localStorage.setItem('atlasShowTiers', cb.checked ? '1' : '0'); } catch (e) {}
+    try {
+      localStorage.setItem('atlasShowTiers', cb.checked ? '1' : '0');
+      localStorage.setItem('atlasTierMask', JSON.stringify(state));
+    } catch (e) {}
   }
 
-  cb.onchange = sync;
+  meta.forEach(function (m) {
+    overlays[m.id] = L.imageOverlay(m.file, boundsTiers, {
+      opacity: 0.88,
+      interactive: false
+    });
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #3f3f46;border-radius:5px;color:#f3f4f6;font-size:11px;font-weight:700;cursor:pointer;';
+    b.innerHTML = '<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:' + m.color + ';"></i>' + m.label;
+    b.onclick = function () {
+      if (!cb.checked) {
+        cb.checked = true;
+        state[m.id] = true;
+      } else {
+        state[m.id] = !state[m.id];
+      }
+      render();
+    };
+    btns[m.id] = b;
+    btnRow.appendChild(b);
+  });
+
+  cb.onchange = render;
   label.appendChild(cb);
   label.appendChild(title);
   wrap.appendChild(label);
-  wrap.appendChild(legend);
+  wrap.appendChild(btnRow);
   panel.appendChild(wrap);
-  sync();
+  render();
 })();
 // TIERS_LAYER_END
 </script>
