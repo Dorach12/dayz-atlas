@@ -431,7 +431,7 @@
       maxZoom: 8,
       updateWhenZooming: true,
       updateWhenIdle: false,
-      keepBuffer: 6,
+      keepBuffer: 2,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
@@ -442,7 +442,7 @@
       maxZoom: 8,
       updateWhenZooming: true,
       updateWhenIdle: false,
-      keepBuffer: 6,
+      keepBuffer: 2,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1412,9 +1412,49 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     return card;
   }
 
-  var renderer = L.canvas({ padding: 0.25 });
+    var renderer = L.canvas({ padding: 0.1 });
   var layer = L.layerGroup();
+  var allItems = [];
   var loaded = false;
+
+  function drawViewport() {
+    if (map.getZoom() < 5) {
+      if (map.hasLayer(layer)) { map.removeLayer(layer); }
+      return;
+    }
+    if (!loaded) {
+      loadLandmarks();
+      return;
+    }
+    if (!map.hasLayer(layer)) { map.addLayer(layer); }
+    layer.clearLayers();
+    var b = map.getBounds().pad(0.15);
+    var minLat = b.getSouth(), maxLat = b.getNorth();
+    var minLng = b.getWest(), maxLng = b.getEast();
+
+    for (var i = 0; i < allItems.length; i++) {
+      var item = allItems[i];
+      if (item.z < minLat || item.z > maxLat || item.x < minLng || item.x > maxLng) { continue; }
+      var m = L.circleMarker(toLatLng(item.x, item.z), {
+        renderer: renderer,
+        radius: 4,
+        color: '#111827',
+        weight: 1,
+        fillColor: '#f59e0b',
+        fillOpacity: 0.92
+      });
+      (function (it, marker) {
+        marker.on('click', function (ev) {
+          L.DomEvent.stopPropagation(ev);
+          L.popup({ maxWidth: 260, className: 'iz-popup' })
+            .setLatLng(marker.getLatLng())
+            .setContent(buildPopup(it))
+            .openOn(map);
+        });
+      })(item, m);
+      m.addTo(layer);
+    }
+  }
 
   function loadLandmarks() {
     if (loaded) { return; }
@@ -1422,27 +1462,14 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     fetch('data/landmarks.json')
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
-        list.forEach(function (item) {
-          
-          var hasImg = Boolean(item.i);
-          var m = L.circleMarker(toLatLng(item.x, item.z), {
-            renderer: renderer,
-            radius: hasImg ? 4 : 2.5,
-            color: '#111827',
-            weight: 1,
-            fillColor: hasImg ? '#f59e0b' : '#9ca3af',
-            fillOpacity: hasImg ? 0.92 : 0.55
-          });
-          m.on('click', function (ev) {
-            L.DomEvent.stopPropagation(ev);
-            L.popup({ maxWidth: 260, className: 'iz-popup' })
-              .setLatLng(m.getLatLng())
-              .setContent(buildPopup(item))
-              .openOn(map);
-          });
-          m.addTo(layer);
-        });
-        syncVisibility();
+        allItems = Array.isArray(list) ? list : [];
+        drawViewport();
+      })
+      .catch(function () {});
+  }
+
+  map.on('zoomend moveend', drawViewport);
+  drawViewport();
       })
       .catch(function () {});
   }
@@ -1639,9 +1666,9 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   if (typeof map !== 'undefined' && map.on) {
-    map.on('zoomend moveend layeradd', sweep);
+    map.on('layeradd', sweep);
   }
-  setInterval(sweep, 600);
+  
 })();
 // KILL_OLD_WHITE_TOWNS_END
 // PLACES_LAYER_END
