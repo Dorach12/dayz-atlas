@@ -1367,7 +1367,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     fire: makeCircleIcon('#dc2626', '<path d="M10 3h4v2h1a4 4 0 0 1 4 4v2h-2V9a2 2 0 0 0-2-2h-1v1.2A3.5 3.5 0 0 1 16 11.5V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-8.5a3.5 3.5 0 0 1 2-3.3V7H9.2L7 8.6 5.8 7 8.5 5H10V3z"/>'),
     police: makeCircleIcon('#b91c1c', '<path d="M12 2v3M4.9 4.9l2.1 2.1M19.1 4.9L17 7M7 15a5 5 0 0 1 10 0v2H7v-2zm-2 3h14v2H5v-2z"/>'),
     med: makeCircleIcon('#9c14a6', '<g stroke="#ffffff" stroke-width="4.2" stroke-linecap="butt"><line x1="12" y1="3.5" x2="12" y2="20.5"/><line x1="4.6" y1="7.75" x2="19.4" y2="16.25"/><line x1="19.4" y1="7.75" x2="4.6" y2="16.25"/></g>'),
-    shop: makeCircleIcon('#1d4ed8', '<path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 4h2l2.6 10.4A2 2 0 0 0 9.5 16H18a2 2 0 0 0 1.9-1.5L21 8H6.4l-.5-2H3V4z"/>'),
     school: makeCircleIcon('#1e40af', '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zm2.5-.5a.5.5 0 0 0-.5.5V16c.2 0 .3 0 .5 0H18V5H6.5zM6 19.5c0 .3.2.5.5.5H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"/>')
   };
 
@@ -1376,7 +1375,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     if (/firestation|fire_station|firehouse|firedep|fire/i.test(s)) { return icons.fire; }
     if (/police|militsiya|prison/i.test(s)) { return icons.police; }
     if (/hospital|clinic|medical|staroflife/i.test(s)) { return icons.med; }
-    if (/shop|store|market|grocery/i.test(s)) { return icons.shop; }
     if (/school/i.test(s)) { return icons.school; }
     return null;
   }
