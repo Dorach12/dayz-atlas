@@ -2049,26 +2049,40 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   var active = false;
   var pendingStart = null;
   var tempMarker = null;
+  var nativeBtn = null;
 
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9998;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:12px/1.3 system-ui,-apple-system,sans-serif;max-width:250px;';
-  L.DomEvent.disableClickPropagation(box);
-  L.DomEvent.disableScrollPropagation(box);
+  function findNativeRulerBtn() {
+    var btns = document.querySelectorAll('button, a');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (!b || (b.dataset && b.dataset.mrBox === '1')) { continue; }
+      var r = b.getBoundingClientRect();
+      if (r.width >= 28 && r.width <= 64 && r.height >= 28 && r.height <= 64 &&
+          r.right > window.innerWidth - 110 && r.bottom > window.innerHeight - 150 &&
+          b.querySelector('svg')) {
+        return b;
+      }
+    }
+    return null;
+  }
 
-  var row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;';
+  var panel = document.createElement('div');
+  panel.dataset.mrBox = '1';
+  panel.style.cssText = 'position:fixed;right:68px;bottom:28px;z-index:9998;display:none;flex-direction:column;align-items:flex-end;gap:5px;font:12px/1.3 system-ui,-apple-system,sans-serif;max-width:250px;';
+  L.DomEvent.disableClickPropagation(panel);
+  L.DomEvent.disableScrollPropagation(panel);
 
-  var addBtn = document.createElement('button');
-  addBtn.type = 'button';
-  addBtn.style.cssText = 'background:#181a20;color:#f3f4f6;border:1px solid #3f3f46;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:600;font-size:12px;';
+  var statusEl = document.createElement('div');
+  statusEl.style.cssText = 'display:none;background:#2563eb;color:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600;';
+
+  var listEl = document.createElement('div');
+  listEl.style.cssText = 'display:none;flex-direction:column;gap:4px;background:rgba(20,22,28,.94);border:1px solid #3f3f46;border-radius:6px;padding:6px 8px;color:#f3f4f6;';
 
   var clearBtn = document.createElement('button');
   clearBtn.type = 'button';
+  clearBtn.dataset.mrBox = '1';
   clearBtn.textContent = 'Сбросить все';
-  clearBtn.style.cssText = 'background:#181a20;color:#fca5a5;border:1px solid #3f3f46;border-radius:6px;padding:6px 9px;cursor:pointer;font-size:12px;display:none;';
-
-  var listEl = document.createElement('div');
-  listEl.style.cssText = 'display:none;flex-direction:column;gap:4px;background:rgba(20,22,28,.94);border:1px solid #3f3f46;border-radius:6px;padding:6px;color:#f3f4f6;';
+  clearBtn.style.cssText = 'display:none;background:#181a20;color:#fca5a5;border:1px solid #3f3f46;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:11px;';
 
   function bearingText(a, b) {
     var dx = b.lng - a.lng;
@@ -2093,19 +2107,23 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   function renderUI() {
-    if (active) {
-      addBtn.style.background = '#2563eb';
-      addBtn.style.borderColor = '#60a5fa';
-      addBtn.textContent = pendingStart
-        ? ('Линейка #' + (rulers.length + 1) + ': кликните точку B')
-        : ('Линейка #' + (rulers.length + 1) + ': кликните точку A');
-    } else {
-      addBtn.style.background = '#181a20';
-      addBtn.style.borderColor = '#3f3f46';
-      addBtn.textContent = '+ Линейка (' + rulers.length + ')';
+    if (nativeBtn) {
+      nativeBtn.style.outline = active ? '2px solid #60a5fa' : '';
+      nativeBtn.style.outlineOffset = active ? '2px' : '';
+      nativeBtn.title = 'Линейки: ' + rulers.length + ' (клик — добавить ещё)';
     }
 
-    clearBtn.style.display = rulers.length > 0 ? '' : 'none';
+    var showAny = active || rulers.length > 0;
+    panel.style.display = showAny ? 'flex' : 'none';
+
+    statusEl.style.display = active ? 'block' : 'none';
+    if (active) {
+      statusEl.textContent = pendingStart
+        ? ('Линейка #' + (rulers.length + 1) + ': кликните точку B')
+        : ('Линейка #' + (rulers.length + 1) + ': кликните точку A');
+    }
+
+    clearBtn.style.display = rulers.length > 0 ? 'block' : 'none';
     listEl.style.display = rulers.length > 0 ? 'flex' : 'none';
     listEl.innerHTML = '';
 
@@ -2118,6 +2136,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
       var del = document.createElement('button');
       del.type = 'button';
+      del.dataset.mrBox = '1';
       del.textContent = '×';
       del.style.cssText = 'background:transparent;color:#9ca3af;border:0;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;';
       del.onclick = function () {
@@ -2140,16 +2159,25 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   }
 
-  addBtn.onclick = function () {
-    if (active) {
-      active = false;
-      cancelPending();
-    } else {
-      active = true;
-      cancelPending();
-    }
+  function bindNativeBtn() {
+    if (nativeBtn) { return; }
+    nativeBtn = findNativeRulerBtn();
+    if (!nativeBtn) { return; }
+    nativeBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ev.stopPropagation();
+      if (active) {
+        active = false;
+        cancelPending();
+      } else {
+        active = true;
+        cancelPending();
+      }
+      renderUI();
+    }, true);
     renderUI();
-  };
+  }
 
   clearBtn.onclick = function () {
     cancelPending();
@@ -2208,12 +2236,12 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     renderUI();
   });
 
-  row.appendChild(addBtn);
-  row.appendChild(clearBtn);
-  box.appendChild(listEl);
-  box.appendChild(row);
-  document.body.appendChild(box);
-  renderUI();
+  panel.appendChild(statusEl);
+  panel.appendChild(listEl);
+  panel.appendChild(clearBtn);
+  document.body.appendChild(panel);
+  bindNativeBtn();
+  setTimeout(bindNativeBtn, 400);
 })();
 // MULTI_RULER_END
 </script>
