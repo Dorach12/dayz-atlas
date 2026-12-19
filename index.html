@@ -1351,22 +1351,35 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     return L.latLng(z, x);
   }
 
-  function isPolice(cls) {
-    return /police|militsiya|prison/i.test(String(cls || ''));
+  function makeCircleIcon(bg, svgPath) {
+    return L.divIcon({
+      className: 'atlas-poi-badge',
+      html:
+        '<div style="width:20px;height:20px;border-radius:50%;background:' + bg + ';border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
+          '<svg width="11" height="11" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">' + svgPath + '</svg>' +
+        '</div>',
+      iconSize: new Array(20, 20),
+      iconAnchor: new Array(10, 10)
+    });
   }
 
-  var policeIcon = L.divIcon({
-    className: 'atlas-police-icon',
-    html:
-      '<div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));">' +
-        '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' +
-          '<path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" fill="#2563eb" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>' +
-          '<path d="M12 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4L12 7.5z" fill="#ffffff"/>' +
-        '</svg>' +
-      '</div>',
-    iconSize: new Array(20, 20),
-    iconAnchor: new Array(10, 10)
-  });
+  var icons = {
+    fire: makeCircleIcon('#dc2626', '<path d="M10 3h4v2h1a4 4 0 0 1 4 4v2h-2V9a2 2 0 0 0-2-2h-1v1.2A3.5 3.5 0 0 1 16 11.5V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-8.5a3.5 3.5 0 0 1 2-3.3V7H9.2L7 8.6 5.8 7 8.5 5H10V3z"/>'),
+    police: makeCircleIcon('#b91c1c', '<path d="M12 2v3M4.9 4.9l2.1 2.1M19.1 4.9L17 7M7 15a5 5 0 0 1 10 0v2H7v-2zm-2 3h14v2H5v-2z"/>'),
+    med: makeCircleIcon('#a21caf', '<path d="M10.5 3h3v6.4l5.5-3.2 1.5 2.6L15 12l5.5 3.2-1.5 2.6-5.5-3.2V21h-3v-6.4L5 17.8l-1.5-2.6L9 12 3.5 8.8 5 6.2l5.5 3.2V3z"/>'),
+    shop: makeCircleIcon('#1d4ed8', '<path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 4h2l2.6 10.4A2 2 0 0 0 9.5 16H18a2 2 0 0 0 1.9-1.5L21 8H6.4l-.5-2H3V4z"/>'),
+    school: makeCircleIcon('#1e40af', '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zm2.5-.5a.5.5 0 0 0-.5.5V16c.2 0 .3 0 .5 0H18V5H6.5zM6 19.5c0 .3.2.5.5.5H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"/>')
+  };
+
+  function getSpecialIcon(cls) {
+    var s = String(cls || '');
+    if (/firestation|fire_station|firehouse|firedep|fire/i.test(s)) { return icons.fire; }
+    if (/police|militsiya|prison/i.test(s)) { return icons.police; }
+    if (/hospital|clinic|medical|staroflife/i.test(s)) { return icons.med; }
+    if (/shop|store|market|grocery/i.test(s)) { return icons.shop; }
+    if (/school/i.test(s)) { return icons.school; }
+    return null;
+  }
 
   function showLightbox(src, title) {
     var ov = document.createElement('div');
@@ -1455,8 +1468,9 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       var item = allItems[i];
       if (item.z < minLat || item.z > maxLat || item.x < minLng || item.x > maxLng) { continue; }
       var ll = toLatLng(item.x, item.z);
-      var m = isPolice(item.t)
-        ? L.marker(ll, { icon: policeIcon })
+      var special = getSpecialIcon(item.t);
+      var m = special
+        ? L.marker(ll, { icon: special })
         : L.circleMarker(ll, {
             renderer: renderer,
             radius: 4,
@@ -1481,7 +1495,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   function loadLandmarks() {
     if (loaded) { return; }
     loaded = true;
-    fetch('data/landmarks.json?v=1797672183')
+    fetch('data/landmarks.json?v=1797703721')
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         allItems = Array.isArray(list) ? list : [];
