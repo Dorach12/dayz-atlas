@@ -1894,7 +1894,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   function syncZoom() {
-    if (map.getZoom() >= 5) {
+    if (map.getZoom() >= 6) {
       loadWells();
       if (!map.hasLayer(layer)) { map.addLayer(layer); }
     } else if (map.hasLayer(layer)) {
