@@ -170,6 +170,17 @@
       image-rendering: pixelated;
     }
   </style>
+<style id="atlas-perf-css">
+.leaflet-image-layer {
+  image-rendering: pixelated;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.leaflet-tile-pane,
+.leaflet-overlay-pane {
+  will-change: transform;
+}
+</style>
 </head>
 <body>
   <div class="bar">
@@ -426,12 +437,13 @@
     var bounds = [[0, 0], [S, S]];
     var map = L.map('map', {
       crs: crs,
+      preferCanvas: true,
       minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: true,
-      updateWhenIdle: false,
-      keepBuffer: 2,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 1,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
@@ -440,9 +452,9 @@
       minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: true,
-      updateWhenIdle: false,
-      keepBuffer: 2,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 1,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1653,7 +1665,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   if (typeof map === 'undefined') { return; }
 
   function findAddCard() {
-    var nodes = document.querySelectorAll('div, section, form');
+    var nodes = document.querySelectorAll('#panel div, .leaflet-popup div, form');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (el.dataset && el.dataset.coordsInjected === '1') { return el; }
@@ -1739,7 +1751,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   inject();
-  setInterval(inject, 400);
+  setInterval(function () { if (document.body && document.body.textContent.indexOf("Добавление объекта") !== -1) { inject(); } }, 1500);
 })();
 // INLINE_ADD_COORDS_END
 </script>
