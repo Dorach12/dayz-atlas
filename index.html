@@ -1363,8 +1363,8 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
           '<path d="M12 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4L12 7.5z" fill="#ffffff"/>' +
         '</svg>' +
       '</div>',
-    iconSize:,
-    iconAnchor: [10, 10]
+    iconSize: new Array(20, 20),
+    iconAnchor: new Array(10, 10)
   });
 
   function showLightbox(src, title) {
@@ -1480,7 +1480,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   function loadLandmarks() {
     if (loaded) { return; }
     loaded = true;
-    fetch('data/landmarks.json')
+    fetch('data/landmarks.json?v=1797671880')
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         allItems = Array.isArray(list) ? list : [];
@@ -1892,7 +1892,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     className: 'atlas-well-icon',
     html: svgHtml,
     iconSize: [20, 20],
-    iconAnchor: [10, 10]
+    iconAnchor: new Array(10, 10)
   });
 
   var layer = L.layerGroup();
