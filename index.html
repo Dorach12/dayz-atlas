@@ -1760,13 +1760,19 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
         return;
       }
       err.textContent = '';
-      var ll = L.latLng(z, x);
-      map.setView(ll, Math.max(map.getZoom(), 5), { animate: false });
-      map.fire('click', {
-        latlng: ll,
-        layerPoint: map.latLngToLayerPoint(ll),
-        containerPoint: map.latLngToContainerPoint(ll)
-      });
+      var t = edType.value;
+      var name = edName.value.trim() || DEFAULTS[t];
+      var desc = edDesc.value.trim();
+      var isZone = t === 'gas' || t === 'rad' || t === 'cold' || t === 'dark' || t === 'psi';
+      if (isZone) {
+        var r = Math.max(20, Number(edRadius.value) || 400);
+        poiData.zones.push({ type: t, name: name, x: x, z: z, radius: r, desc: desc });
+      } else {
+        poiData.poi.push({ type: t, name: name, x: x, z: z, desc: desc });
+      }
+      renderAll();
+      map.setView([z, x], Math.max(map.getZoom(), 5), { animate: false });
+      savePoiData('Сохранено: ' + name + ' (' + x + ', ' + z + ')');
     };
 
     box.appendChild(lbl);
