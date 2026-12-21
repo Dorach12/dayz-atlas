@@ -1236,26 +1236,32 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       'Authorization': 'Bearer ' + tok,
       'Content-Type': 'application/json'
     };
-    fetch(url, { headers: headers })
-      .then(function (r) { return r.ok ? r.json() : { sha: null }; })
-      .then(function (meta) {
-        var jsonText = JSON.stringify(poiData, null, 2);
-        var bytes = new TextEncoder().encode(jsonText);
-        var bin = '';
-        for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
-        var body = { message: 'Update poi.json', content: btoa(bin) };
-        if (meta && meta.sha) { body.sha = meta.sha; }
-        return fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
-      })
-      .then(function (r) {
-        if (!r.ok) { throw new Error('HTTP ' + r.status); }
-        edStatus.style.color = '#56d364';
-        edStatus.textContent = msg + ' (обновится через ~30 сек)';
-      })
-      .catch(function (err) {
-        edStatus.style.color = '#ff7b72';
-        edStatus.textContent = 'Ошибка GitHub: ' + err.message;
-      });
+    function pushToGh(attempt) {
+      fetch(url + '?t=' + Date.now(), { headers: headers, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : { sha: null }; })
+        .then(function (meta) {
+          var jsonText = JSON.stringify(poiData, null, 2);
+          var bytes = new TextEncoder().encode(jsonText);
+          var bin = '';
+          for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+          var body = { message: 'Update poi.json', content: btoa(bin) };
+          if (meta && meta.sha) { body.sha = meta.sha; }
+          return fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
+        })
+        .then(function (r) {
+          if (r.status === 409 && attempt < 3) {
+            return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return pushToGh(attempt + 1); });
+          }
+          if (!r.ok) { throw new Error('HTTP ' + r.status); }
+          edStatus.style.color = '#56d364';
+          edStatus.textContent = msg + ' (обновится через ~30 сек)';
+        })
+        .catch(function (err) {
+          edStatus.style.color = '#ff7b72';
+          edStatus.textContent = 'Ошибка GitHub: ' + err.message;
+        });
+    }
+    pushToGh(1);
   };
 })();
 // GH_SAVE_END
