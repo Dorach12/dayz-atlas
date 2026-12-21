@@ -1632,26 +1632,29 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
-  function findAddCard() {
-    var nodes = document.querySelectorAll('div, section, form');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (el.dataset && el.dataset.coordsInjected === '1') { return el; }
-      if (el.offsetWidth < 180 || el.offsetWidth > 480) { continue; }
-      var txt = String(el.textContent || '');
-      if (txt.indexOf('Добавление объекта') !== -1 && el.querySelector('select') && el.querySelector('input')) {
-        return el;
+  function findAddSelect() {
+    var sels = document.querySelectorAll('select');
+    for (var i = 0; i < sels.length; i++) {
+      var s = sels[i];
+      var txt = String(s.textContent || '');
+      if (txt.indexOf('Бункер') !== -1 || txt.indexOf('(метка)') !== -1 || txt.indexOf('Квестовик') !== -1) {
+        return s;
       }
     }
     return null;
   }
 
   function inject() {
-    var card = findAddCard();
-    if (!card || card.dataset.coordsInjected === '1') { return; }
-    card.dataset.coordsInjected = '1';
+    var sel = findAddSelect();
+    if (!sel) { return; }
+    var card = sel.closest('form') || sel.parentElement;
+    if (card && card.parentElement && card.parentElement.querySelectorAll('input').length >= 2 && card.parentElement.offsetWidth <= 520) {
+      card = card.parentElement;
+    }
+    if (!card || card.querySelector('.atlas-inline-coords')) { return; }
 
     var box = document.createElement('div');
+    box.className = 'atlas-inline-coords';
     box.style.cssText = 'margin:8px 0;padding-top:8px;border-top:1px solid #333;display:flex;flex-direction:column;gap:6px;';
     L.DomEvent.disableClickPropagation(box);
     L.DomEvent.disableScrollPropagation(box);
@@ -1665,14 +1668,24 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
     function mkInput(ph) {
       var inp = document.createElement('input');
-      inp.type = 'number';
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
       inp.placeholder = ph;
       inp.style.cssText = 'width:100%;box-sizing:border-box;background:#111318;color:#fff;border:1px solid #3f3f46;border-radius:6px;padding:6px 8px;font-size:13px;';
       return inp;
     }
 
-    var inpX = mkInput('X (напр. 6398)');
+    var inpX = mkInput('X (или X Z)');
     var inpZ = mkInput('Z (напр. 8672)');
+
+    inpX.addEventListener('input', function () {
+      var m = String(inpX.value || '').match(/^\s*([0-9.,]+)\s*[/\s,;]+\s*([0-9.,]+)\s*$/);
+      if (m) {
+        inpX.value = m[1];
+        inpZ.value = m[2];
+      }
+    });
+
     row.appendChild(inpX);
     row.appendChild(inpZ);
 
@@ -1682,7 +1695,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     btn.style.cssText = 'width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:13px;font-weight:600;cursor:pointer;';
 
     var err = document.createElement('div');
-    err.style.cssText = 'font-size:11px;color:#f87171;min-height:0;';
+    err.style.cssText = 'font-size:11px;color:#f87171;';
 
     btn.onclick = function () {
       var x = parseFloat(String(inpX.value || '').replace(',', '.'));
@@ -1708,17 +1721,16 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
     var inputs = card.querySelectorAll('input');
     var lastInput = inputs[inputs.length - 1];
-    if (lastInput && lastInput.parentElement && lastInput.parentElement.parentElement === card) {
+    if (lastInput && lastInput.parentElement && lastInput.parentElement !== row) {
       lastInput.parentElement.insertAdjacentElement('afterend', box);
-    } else if (lastInput && lastInput.parentElement === card) {
-      lastInput.insertAdjacentElement('afterend', box);
     } else {
       card.appendChild(box);
     }
   }
 
   document.addEventListener('click', function () {
-    setTimeout(inject, 50);
+    setTimeout(inject, 30);
+    setTimeout(inject, 180);
   }, true);
   inject();
 })();
