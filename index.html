@@ -426,18 +426,19 @@
     var bounds = [[0, 0], [S, S]];
     var map = L.map('map', {
       crs: crs,
-      minZoom: 0,
+      minZoom: -0.5,
       maxNativeZoom: 7,
       maxZoom: 8,
       updateWhenZooming: true,
       updateWhenIdle: false,
       keepBuffer: 6,
       maxBounds: bounds,
-      maxBoundsViscosity: 1.0
+      maxBoundsViscosity: 0.6
     });
 
     L.tileLayer('tiles/topo/{z}/{x}/{y}.webp', {
-      minZoom: 0,
+      minNativeZoom: 0,
+      minZoom: -0.5,
       maxNativeZoom: 7,
       maxZoom: 8,
       updateWhenZooming: true,
