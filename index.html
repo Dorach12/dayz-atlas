@@ -170,17 +170,6 @@
       image-rendering: pixelated;
     }
   </style>
-<style id="atlas-perf-css">
-.leaflet-image-layer {
-  image-rendering: pixelated;
-  will-change: transform;
-  backface-visibility: hidden;
-}
-.leaflet-tile-pane,
-.leaflet-overlay-pane {
-  will-change: transform;
-}
-</style>
 </head>
 <body>
   <div class="bar">
@@ -437,25 +426,23 @@
     var bounds = [[0, 0], [S, S]];
     var map = L.map('map', {
       crs: crs,
-      preferCanvas: true,
-      minZoom: -1,
+      minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: false,
-      updateWhenIdle: true,
-      keepBuffer: 1,
+      updateWhenZooming: true,
+      updateWhenIdle: false,
+      keepBuffer: 6,
       maxBounds: bounds,
       maxBoundsViscosity: 1.0
     });
 
     L.tileLayer('tiles/topo/{z}/{x}/{y}.webp', {
-      minNativeZoom: 0,
-      minZoom: -1,
+      minZoom: 0,
       maxNativeZoom: 7,
       maxZoom: 8,
-      updateWhenZooming: false,
-      updateWhenIdle: true,
-      keepBuffer: 1,
+      updateWhenZooming: true,
+      updateWhenIdle: false,
+      keepBuffer: 6,
       bounds: bounds,
       noWrap: true,
       tms: false
@@ -1236,32 +1223,26 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
       'Authorization': 'Bearer ' + tok,
       'Content-Type': 'application/json'
     };
-    function pushToGh(attempt) {
-      fetch(url + '?t=' + Date.now(), { headers: headers, cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : { sha: null }; })
-        .then(function (meta) {
-          var jsonText = JSON.stringify(poiData, null, 2);
-          var bytes = new TextEncoder().encode(jsonText);
-          var bin = '';
-          for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
-          var body = { message: 'Update poi.json', content: btoa(bin) };
-          if (meta && meta.sha) { body.sha = meta.sha; }
-          return fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
-        })
-        .then(function (r) {
-          if (r.status === 409 && attempt < 3) {
-            return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return pushToGh(attempt + 1); });
-          }
-          if (!r.ok) { throw new Error('HTTP ' + r.status); }
-          edStatus.style.color = '#56d364';
-          edStatus.textContent = msg + ' (обновится через ~30 сек)';
-        })
-        .catch(function (err) {
-          edStatus.style.color = '#ff7b72';
-          edStatus.textContent = 'Ошибка GitHub: ' + err.message;
-        });
-    }
-    pushToGh(1);
+    fetch(url, { headers: headers })
+      .then(function (r) { return r.ok ? r.json() : { sha: null }; })
+      .then(function (meta) {
+        var jsonText = JSON.stringify(poiData, null, 2);
+        var bytes = new TextEncoder().encode(jsonText);
+        var bin = '';
+        for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+        var body = { message: 'Update poi.json', content: btoa(bin) };
+        if (meta && meta.sha) { body.sha = meta.sha; }
+        return fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
+      })
+      .then(function (r) {
+        if (!r.ok) { throw new Error('HTTP ' + r.status); }
+        edStatus.style.color = '#56d364';
+        edStatus.textContent = msg + ' (обновится через ~30 сек)';
+      })
+      .catch(function (err) {
+        edStatus.style.color = '#ff7b72';
+        edStatus.textContent = 'Ошибка GitHub: ' + err.message;
+      });
   };
 })();
 // GH_SAVE_END
@@ -1272,7 +1253,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   if (typeof map === 'undefined' || typeof bounds === 'undefined') { return; }
   function lockToScreen() {
     var z = map.getBoundsZoom(bounds, true);
-    
+    map.setMinZoom(z);
     if (map.getZoom() < z) {
       map.setZoom(z, { animate: false });
     }
@@ -1353,38 +1334,11 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 (function () {
   if (typeof map === 'undefined') { return; }
 
+  try { localStorage.removeItem('lmCal'); } catch (e) {}
+  var CAL = { sx: 1, sz: 1, ox: 0, oz: 0 };
+
   function toLatLng(x, z) {
-    return L.latLng(z, x);
-  }
-
-  function makeCircleIcon(bg, svgPath) {
-    return L.divIcon({
-      className: 'atlas-poi-badge',
-      html:
-        '<div style="width:20px;height:20px;border-radius:50%;background:' + bg + ';border:2px solid #ffffff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-          '<svg width="11" height="11" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">' + svgPath + '</svg>' +
-        '</div>',
-      iconSize: new Array(20, 20),
-      iconAnchor: new Array(10, 10)
-    });
-  }
-
-  var icons = {
-    car: makeCircleIcon('#ea580c', '<path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H9v1.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V17H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h0zm2.2 0h9.6l-1-3H8.2l-1 3zM7.5 13a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm9 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/>'),
-    fire: makeCircleIcon('#dc2626', '<path d="M10 3h4v2h1a4 4 0 0 1 4 4v2h-2V9a2 2 0 0 0-2-2h-1v1.2A3.5 3.5 0 0 1 16 11.5V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-8.5a3.5 3.5 0 0 1 2-3.3V7H9.2L7 8.6 5.8 7 8.5 5H10V3z"/>'),
-    police: L.divIcon({ className: 'atlas-police-icon', html: '<div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" fill="#2563eb" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M12 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4L12 7.5z" fill="#ffffff"/></svg></div>', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) }),
-    med: makeCircleIcon('#9c14a6', '<g stroke="#ffffff" stroke-width="4.2" stroke-linecap="butt"><line x1="12" y1="3.5" x2="12" y2="20.5"/><line x1="4.6" y1="7.75" x2="19.4" y2="16.25"/><line x1="19.4" y1="7.75" x2="4.6" y2="16.25"/></g>'),
-    school: makeCircleIcon('#1e40af', '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zm2.5-.5a.5.5 0 0 0-.5.5V16c.2 0 .3 0 .5 0H18V5H6.5zM6 19.5c0 .3.2.5.5.5H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"/>')
-  };
-
-  function getSpecialIcon(cls) {
-    var s = String(cls || '');
-    if (map.getZoom() >= 6 && !/busstation|busstop|heli/i.test(s) && /wreck|sed01|sed02|hatchback|offroad|lada|uaz|volga|s1023|truck|v3s|ural|ikarus|caravan/i.test(s)) { return icons.car; }
-    if (/firestation|fire_station|firehouse|firedep|fire/i.test(s)) { return icons.fire; }
-    if (/police|militsiya|prison/i.test(s)) { return icons.police; }
-    if (/hospital|clinic|medical|staroflife/i.test(s)) { return icons.med; }
-    if (/school/i.test(s)) { return icons.school; }
-    return null;
+    return L.latLng(z * CAL.sz + CAL.oz, x * CAL.sx + CAL.ox);
   }
 
   function showLightbox(src, title) {
@@ -1400,6 +1354,14 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     ov.appendChild(cap);
     ov.onclick = function () { ov.remove(); };
     document.body.appendChild(ov);
+  }
+
+  var prefetched = {};
+  function prefetch(src) {
+    if (!src || prefetched[src]) { return; }
+    prefetched[src] = true;
+    var im = new Image();
+    im.src = src;
   }
 
   function buildPopup(item) {
@@ -1450,68 +1412,52 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     return card;
   }
 
-  var renderer = L.canvas({ padding: 0.1 });
+  var renderer = L.canvas({ padding: 0.25 });
   var layer = L.layerGroup();
-  var allItems = [];
   var loaded = false;
-
-  function drawViewport() {
-    if (map.getZoom() < 5) {
-      if (map.hasLayer(layer)) { map.removeLayer(layer); }
-      return;
-    }
-    if (!loaded) {
-      loadLandmarks();
-      return;
-    }
-    if (!map.hasLayer(layer)) { map.addLayer(layer); }
-    layer.clearLayers();
-    var b = map.getBounds().pad(0.15);
-    var minLat = b.getSouth(), maxLat = b.getNorth();
-    var minLng = b.getWest(), maxLng = b.getEast();
-
-    for (var i = 0; i < allItems.length; i++) {
-      var item = allItems[i];
-      if (item.z < minLat || item.z > maxLat || item.x < minLng || item.x > maxLng) { continue; }
-      var ll = toLatLng(item.x, item.z);
-      var special = getSpecialIcon(item.t);
-      var m = special
-        ? L.marker(ll, { icon: special })
-        : L.circleMarker(ll, {
-            renderer: renderer,
-            radius: 4,
-            color: '#111827',
-            weight: 1,
-            fillColor: '#f59e0b',
-            fillOpacity: 0.92
-          });
-      (function (it, marker) {
-        marker.on('click', function (ev) {
-          L.DomEvent.stopPropagation(ev);
-          L.popup({ maxWidth: 260, className: 'iz-popup' })
-            .setLatLng(marker.getLatLng())
-            .setContent(buildPopup(it))
-            .openOn(map);
-        });
-      })(item, m);
-      m.addTo(layer);
-    }
-  }
 
   function loadLandmarks() {
     if (loaded) { return; }
     loaded = true;
-    fetch('data/landmarks.json?v=1797703721')
+    fetch('data/landmarks.json')
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
-        allItems = Array.isArray(list) ? list : [];
-        drawViewport();
+        list.forEach(function (item) {
+          
+          var hasImg = Boolean(item.i);
+          var m = L.circleMarker(toLatLng(item.x, item.z), {
+            renderer: renderer,
+            radius: hasImg ? 4 : 2.5,
+            color: '#111827',
+            weight: 1,
+            fillColor: hasImg ? '#f59e0b' : '#9ca3af',
+            fillOpacity: hasImg ? 0.92 : 0.55
+          });
+          m.on('click', function (ev) {
+            L.DomEvent.stopPropagation(ev);
+            L.popup({ maxWidth: 260, className: 'iz-popup' })
+              .setLatLng(m.getLatLng())
+              .setContent(buildPopup(item))
+              .openOn(map);
+          });
+          m.addTo(layer);
+        });
+        syncVisibility();
       })
-      .catch(function () { loaded = false; });
+      .catch(function () {});
   }
 
-  var _vpTimer = null; map.on('zoomend moveend', function () { clearTimeout(_vpTimer); _vpTimer = setTimeout(drawViewport, 60); });
-  drawViewport();
+  function syncVisibility() {
+    if (map.getZoom() >= 5) {
+      loadLandmarks();
+      if (!map.hasLayer(layer)) { map.addLayer(layer); }
+    } else if (map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  }
+
+  map.on('zoomend', syncVisibility);
+  syncVisibility();
 })();
 // LANDMARKS_LAYER_END
 </script>
@@ -1544,7 +1490,7 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   }
 
-  fetch('data/places.json?v=1797672560')
+  fetch('data/places.json')
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (list) {
       list.forEach(function (p) {
@@ -1587,57 +1533,38 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
 // PLACES_EN_SEARCH_START
 (function () {
+  var input = document.querySelector('.bar input[type="text"]');
+  if (!input || typeof map === 'undefined') { return; }
+
   var placesCache = [];
-
-  function syncIntoNativeSearch() {
-    if (typeof poiData === 'undefined' || !poiData || !placesCache.length) { return; }
-    if (!Array.isArray(poiData.towns)) { poiData.towns = []; }
-    var exists = {};
-    for (var i = 0; i < poiData.towns.length; i++) {
-      var nm = String((poiData.towns[i] && poiData.towns[i].name) || '').trim().toLowerCase();
-      if (nm) { exists[nm] = true; }
-    }
-    for (var j = 0; j < placesCache.length; j++) {
-      var p = placesCache[j];
-      var ru = String(p.ru || '').trim();
-      var en = String(p.en || '').trim();
-      var label = ru + (en ? ' (' + en + ')' : '');
-      var key = label.toLowerCase();
-      if (ru && !exists[key] && !exists[ru.toLowerCase()]) {
-        poiData.towns.push({ name: label, x: p.x, z: p.z });
-        exists[key] = true;
-      }
-    }
-  }
-
-  fetch('data/places.json?v=1797672560')
+  fetch('data/places.json')
     .then(function (r) { return r.ok ? r.json() : []; })
-    .then(function (list) {
-      placesCache = Array.isArray(list) ? list : [];
-      syncIntoNativeSearch();
-      setTimeout(syncIntoNativeSearch, 500);
-      setTimeout(syncIntoNativeSearch, 1500);
-    })
+    .then(function (list) { placesCache = Array.isArray(list) ? list : []; })
     .catch(function () {});
 
-  var input = document.querySelector('.bar input[type="text"], .bar input[type="search"], input[type="text"], input[type="search"]');
-  if (input && typeof map !== 'undefined') {
-    input.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter') { return; }
-      var q = String(input.value || '').trim().toLowerCase().replace(/ё/g, 'е');
-      if (!q) { return; }
-      for (var i = 0; i < placesCache.length; i++) {
-        var p = placesCache[i];
-        var ru = String(p.ru || '').toLowerCase().replace(/ё/g, 'е');
-        var en = String(p.en || '').toLowerCase();
-        if (ru === q || en === q || ru.indexOf(q) !== -1 || en.indexOf(q) !== -1) {
-          var z = (p.k === 'city') ? 4 : (p.k === 'town' ? 5 : 6);
-          map.flyTo(L.latLng(p.z, p.x), Math.max(map.getZoom(), z));
-          break;
-        }
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') { return; }
+    var q = String(input.value || '').trim().toLowerCase();
+    if (!q || placesCache.length === 0) { return; }
+
+    var exact = null;
+    var partial = null;
+    for (var i = 0; i < placesCache.length; i++) {
+      var p = placesCache[i];
+      var ru = String(p.ru || '').toLowerCase();
+      var en = String(p.en || '').toLowerCase();
+      if (ru === q || en === q) { exact = p; break; }
+      if (!partial && (ru.indexOf(q) !== -1 || en.indexOf(q) !== -1)) {
+        partial = p;
       }
-    });
-  }
+    }
+
+    var target = exact || partial;
+    if (target) {
+      var zoom = (target.k === 'city') ? 4 : (target.k === 'town' ? 5 : 6);
+      map.flyTo(L.latLng(target.z, target.x), Math.max(map.getZoom(), zoom));
+    }
+  });
 })();
 // PLACES_EN_SEARCH_END
 
@@ -1693,9 +1620,9 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   if (typeof map !== 'undefined' && map.on) {
-    map.on('layeradd', sweep);
+    map.on('zoomend moveend layeradd', sweep);
   }
-  
+  setInterval(sweep, 600);
 })();
 // KILL_OLD_WHITE_TOWNS_END
 // PLACES_LAYER_END
@@ -1706,15 +1633,14 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   if (typeof map === 'undefined') { return; }
 
   function findAddCard() {
-    var nodes = document.querySelectorAll('#panel div, .leaflet-popup div, form');
+    var nodes = document.querySelectorAll('div, section, form');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (el.dataset && el.dataset.coordsInjected === '1') { return el; }
+      if (el.offsetWidth < 180 || el.offsetWidth > 480) { continue; }
       var txt = String(el.textContent || '');
-      if (txt.indexOf('Добавление объекта') !== -1 && txt.indexOf('Радиус зоны') !== -1 && el.querySelector('select') && el.querySelector('input')) {
-        if (el.offsetWidth > 180 && el.offsetWidth < 460) {
-          return el;
-        }
+      if (txt.indexOf('Добавление объекта') !== -1 && el.querySelector('select') && el.querySelector('input')) {
+        return el;
       }
     }
     return null;
@@ -1766,19 +1692,13 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
         return;
       }
       err.textContent = '';
-      var t = edType.value;
-      var name = edName.value.trim() || DEFAULTS[t];
-      var desc = edDesc.value.trim();
-      var isZone = t === 'gas' || t === 'rad' || t === 'cold' || t === 'dark' || t === 'psi';
-      if (isZone) {
-        var r = Math.max(20, Number(edRadius.value) || 400);
-        poiData.zones.push({ type: t, name: name, x: x, z: z, radius: r, desc: desc });
-      } else {
-        poiData.poi.push({ type: t, name: name, x: x, z: z, desc: desc });
-      }
-      renderAll();
-      map.setView([z, x], Math.max(map.getZoom(), 5), { animate: false });
-      savePoiData('Сохранено: ' + name + ' (' + x + ', ' + z + ')');
+      var ll = L.latLng(z, x);
+      map.setView(ll, Math.max(map.getZoom(), 5), { animate: false });
+      map.fire('click', {
+        latlng: ll,
+        layerPoint: map.latLngToLayerPoint(ll),
+        containerPoint: map.latLngToContainerPoint(ll)
+      });
     };
 
     box.appendChild(lbl);
@@ -1797,8 +1717,10 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   }
 
+  document.addEventListener('click', function () {
+    setTimeout(inject, 50);
+  }, true);
   inject();
-  setInterval(function () { if (document.querySelector(".leaflet-popup select")) { inject(); } }, 1500);
 })();
 // INLINE_ADD_COORDS_END
 </script>
@@ -1806,9 +1728,11 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 // TIERS_LAYER_START
 (function () {
   if (typeof map === 'undefined') { return; }
+
   var panel = document.getElementById('panel');
   if (!panel) { return; }
 
+  var boundsTiers = [[0, 0], [15360, 15360]];
   var meta = [
     { id: 1, label: 'T1', color: '#16a34a', file: 'img/tier_1.png' },
     { id: 2, label: 'T2', color: '#facc15', file: 'img/tier_2.png' },
@@ -1828,57 +1752,8 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
     }
   } catch (e) {}
 
-  var imgs = {};
-  var readyCount = 0;
-
-  var TierGrid = L.GridLayer.extend({
-    createTile: function (coords) {
-      var tile = document.createElement('canvas');
-      var size = this.getTileSize();
-      tile.width = size.x;
-      tile.height = size.y;
-      var ctx = tile.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
-
-      var nwPoint = coords.scaleBy(size);
-      var sePoint = nwPoint.add(size);
-      var nw = map.unproject(nwPoint, coords.z);
-      var se = map.unproject(sePoint, coords.z);
-
-      var w = 15360;
-      var sx = (nw.lng / w) * 1024;
-      var sy = ((w - nw.lat) / w) * 1024;
-      var sw = ((se.lng - nw.lng) / w) * 1024;
-      var sh = ((nw.lat - se.lat) / w) * 1024;
-
-      if (sw > 0 && sh > 0) {
-        ctx.globalAlpha = 0.88;
-        for (var i = 0; i < meta.length; i++) {
-          var id = meta[i].id;
-          var im = imgs[id];
-          if (state[id] && im && im.complete && im.naturalWidth > 0) {
-            ctx.drawImage(im, sx, sy, sw, sh, 0, 0, size.x, size.y);
-          }
-        }
-      }
-      return tile;
-    }
-  });
-
-  var gridLayer = new TierGrid({ pane: 'overlayPane', updateWhenZooming: false });
-
-  function ensureImages() {
-    meta.forEach(function (m) {
-      if (imgs[m.id]) { return; }
-      var im = new Image();
-      im.onload = function () {
-        readyCount++;
-        if (cb.checked) { gridLayer.redraw(); }
-      };
-      im.src = m.file;
-      imgs[m.id] = im;
-    });
-  }
+  var overlays = {};
+  var btns = {};
 
   var wrap = document.createElement('div');
   wrap.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid #333;font-size:12px;color:#e5e7eb;';
@@ -1895,19 +1770,17 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
 
   var btnRow = document.createElement('div');
   btnRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;';
-  var btns = {};
 
   function render() {
-    if (cb.checked) {
-      ensureImages();
-      if (!map.hasLayer(gridLayer)) { gridLayer.addTo(map); }
-      else { gridLayer.redraw(); }
-    } else if (map.hasLayer(gridLayer)) {
-      map.removeLayer(gridLayer);
-    }
     for (var i = 0; i < meta.length; i++) {
       var m = meta[i];
+      var ov = overlays[m.id];
       var active = Boolean(state[m.id]);
+      if (cb.checked && active) {
+        if (!map.hasLayer(ov)) { ov.addTo(map); }
+      } else if (map.hasLayer(ov)) {
+        map.removeLayer(ov);
+      }
       var b = btns[m.id];
       b.style.opacity = active ? '1' : '0.35';
       b.style.borderColor = active ? m.color : '#3f3f46';
@@ -1920,6 +1793,10 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   }
 
   meta.forEach(function (m) {
+    overlays[m.id] = L.imageOverlay(m.file, boundsTiers, {
+      opacity: 0.88,
+      interactive: false
+    });
     var b = document.createElement('button');
     b.type = 'button';
     b.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #3f3f46;border-radius:5px;color:#f3f4f6;font-size:11px;font-weight:700;cursor:pointer;';
@@ -1946,316 +1823,6 @@ hud.textContent = 'X ' + x + ' Z ' + z + ' | квадрат ' + gx + '-' + gz + 
   render();
 })();
 // TIERS_LAYER_END
-</script>
-<script>
-// WELLS_LAYER_START
-(function () {
-  if (typeof map === 'undefined') { return; }
-
-  var svgHtml =
-    '<div style="width:20px;height:20px;border-radius:50%;background:#009688;border:2px solid #ffffff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">' +
-        '<path d="M9 3h6v2h-2v2h4a4 4 0 0 1 4 4v2h-3v-2a1 1 0 0 0-1-1H4V7h7V5H9V3z"/>' +
-        '<path d="M6.5 13.5C6.5 13.5 3.5 17 3.5 19a3 3 0 0 0 6 0c0-2-3-5.5-3-5.5z"/>' +
-      '</svg>' +
-    '</div>';
-
-  var wellIcon = L.divIcon({
-    className: 'atlas-well-icon',
-    html: svgHtml,
-    iconSize: [20, 20],
-    iconAnchor: new Array(10, 10)
-  });
-
-  var layer = L.layerGroup();
-  var loaded = false;
-
-  function loadWells() {
-    if (loaded) { return; }
-    loaded = true;
-    fetch('data/wells.json?v=1797669990')
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (list) {
-        (Array.isArray(list) ? list : []).forEach(function (w) {
-          var x = Number(w.x);
-          var z = Number(w.z);
-          if (isNaN(x) || isNaN(z)) { return; }
-          var gx = Math.round(x);
-          var gz = Math.round(z);
-          var title = String(w.n || 'Колонка');
-          var m = L.marker(L.latLng(z, x), { icon: wellIcon });
-          m.on('click', function (ev) {
-            L.DomEvent.stopPropagation(ev);
-            L.popup({ maxWidth: 220 })
-              .setLatLng(m.getLatLng())
-              .setContent('<b>' + title + '</b><br>Game: ' + gx + ' / ' + gz)
-              .openOn(map);
-          });
-          m.addTo(layer);
-        });
-        syncZoom();
-      })
-      .catch(function () {});
-  }
-
-  function syncZoom() {
-    if (map.getZoom() >= 6) {
-      loadWells();
-      if (!map.hasLayer(layer)) { map.addLayer(layer); }
-    } else if (map.hasLayer(layer)) {
-      map.removeLayer(layer);
-    }
-  }
-
-  map.on('zoomend', syncZoom);
-  syncZoom();
-})();
-// WELLS_LAYER_END
-</script>
-<script>
-// PANEL_COLLAPSE_START
-(function () {
-  var panel = document.getElementById('panel');
-  if (!panel || panel.dataset.collapseReady === '1') { return; }
-  panel.dataset.collapseReady = '1';
-
-  var body = document.createElement('div');
-  while (panel.firstChild) {
-    body.appendChild(panel.firstChild);
-  }
-
-  var header = document.createElement('button');
-  header.type = 'button';
-  header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:transparent;color:#f3f4f6;border:0;padding:0;margin:0;cursor:pointer;font:600 12px/1.3 system-ui,-apple-system,sans-serif;text-align:left;';
-
-  var collapsed = false;
-  try { collapsed = localStorage.getItem('atlasPanelCollapsed') === '1'; } catch (e) {}
-
-  function sync() {
-    body.style.display = collapsed ? 'none' : '';
-    header.style.marginBottom = collapsed ? '0' : '6px';
-    header.innerHTML = '<span>Слои</span><span style="opacity:.75;">' + (collapsed ? '▸' : '▾') + '</span>';
-    try { localStorage.setItem('atlasPanelCollapsed', collapsed ? '1' : '0'); } catch (e) {}
-  }
-
-  header.onclick = function (ev) {
-    ev.stopPropagation();
-    collapsed = !collapsed;
-    sync();
-  };
-
-  panel.appendChild(header);
-  panel.appendChild(body);
-  sync();
-})();
-// PANEL_COLLAPSE_END
-</script>
-<script>
-// MULTI_RULER_START
-(function () {
-  if (typeof map === 'undefined') { return; }
-
-  var colors = ['#38bdf8', '#facc15', '#4ade80', '#f472b6', '#fb923c', '#c084fc'];
-  var group = L.layerGroup().addTo(map);
-  var rulers = [];
-  var active = false;
-  var pendingStart = null;
-  var tempMarker = null;
-  var nativeBtn = null;
-
-  function findNativeRulerBtn() {
-    var btns = document.querySelectorAll('button, a');
-    for (var i = 0; i < btns.length; i++) {
-      var b = btns[i];
-      if (!b || (b.dataset && b.dataset.mrBox === '1')) { continue; }
-      var r = b.getBoundingClientRect();
-      if (r.width >= 28 && r.width <= 64 && r.height >= 28 && r.height <= 64 &&
-          r.right > window.innerWidth - 110 && r.bottom > window.innerHeight - 150 &&
-          b.querySelector('svg')) {
-        return b;
-      }
-    }
-    return null;
-  }
-
-  var panel = document.createElement('div');
-  panel.dataset.mrBox = '1';
-  panel.style.cssText = 'position:fixed;right:68px;bottom:28px;z-index:9998;display:none;flex-direction:column;align-items:flex-end;gap:5px;font:12px/1.3 system-ui,-apple-system,sans-serif;max-width:250px;';
-  L.DomEvent.disableClickPropagation(panel);
-  L.DomEvent.disableScrollPropagation(panel);
-
-  var statusEl = document.createElement('div');
-  statusEl.style.cssText = 'display:none;background:#2563eb;color:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600;';
-
-  var listEl = document.createElement('div');
-  listEl.style.cssText = 'display:none;flex-direction:column;gap:4px;background:rgba(20,22,28,.94);border:1px solid #3f3f46;border-radius:6px;padding:6px 8px;color:#f3f4f6;';
-
-  var clearBtn = document.createElement('button');
-  clearBtn.type = 'button';
-  clearBtn.dataset.mrBox = '1';
-  clearBtn.textContent = 'Сбросить все';
-  clearBtn.style.cssText = 'display:none;background:#181a20;color:#fca5a5;border:1px solid #3f3f46;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:11px;';
-
-  function bearingText(a, b) {
-    var dx = b.lng - a.lng;
-    var dz = b.lat - a.lat;
-    var deg = Math.round((Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360);
-    var dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
-    var dir = dirs[Math.round(deg / 45) % 8];
-    return deg + '° ' + dir;
-  }
-
-  function formatDist(m) {
-    return m >= 1000 ? (m / 1000).toFixed(2) + ' км' : Math.round(m) + ' м';
-  }
-
-  function makeDot(color, text) {
-    return L.divIcon({
-      className: 'atlas-mr-dot',
-      html: '<div style="width:18px;height:18px;border-radius:50%;background:' + color + ';color:#111827;border:2px solid #fff;font:700 10px/14px system-ui,sans-serif;text-align:center;box-sizing:border-box;">' + text + '</div>',
-      iconSize: new Array(18, 18),
-      iconAnchor: new Array(9, 9)
-    });
-  }
-
-  function renderUI() {
-    if (nativeBtn) {
-      nativeBtn.style.outline = active ? '2px solid #60a5fa' : '';
-      nativeBtn.style.outlineOffset = active ? '2px' : '';
-      nativeBtn.title = 'Линейки: ' + rulers.length + ' (клик — добавить ещё)';
-    }
-
-    var showAny = active || rulers.length > 0;
-    panel.style.display = showAny ? 'flex' : 'none';
-
-    statusEl.style.display = active ? 'block' : 'none';
-    if (active) {
-      statusEl.textContent = pendingStart
-        ? ('Линейка #' + (rulers.length + 1) + ': кликните точку B')
-        : ('Линейка #' + (rulers.length + 1) + ': кликните точку A');
-    }
-
-    clearBtn.style.display = rulers.length > 0 ? 'block' : 'none';
-    listEl.style.display = rulers.length > 0 ? 'flex' : 'none';
-    listEl.innerHTML = '';
-
-    rulers.forEach(function (r, idx) {
-      var item = document.createElement('div');
-      item.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;';
-
-      var info = document.createElement('span');
-      info.innerHTML = '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + r.color + ';margin-right:5px;"></i>#' + (idx + 1) + ': <b>' + r.distLabel + '</b> · ' + r.azLabel;
-
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.dataset.mrBox = '1';
-      del.textContent = '×';
-      del.style.cssText = 'background:transparent;color:#9ca3af;border:0;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;';
-      del.onclick = function () {
-        group.removeLayer(r.sub);
-        rulers.splice(idx, 1);
-        renderUI();
-      };
-
-      item.appendChild(info);
-      item.appendChild(del);
-      listEl.appendChild(item);
-    });
-  }
-
-  function cancelPending() {
-    pendingStart = null;
-    if (tempMarker) {
-      group.removeLayer(tempMarker);
-      tempMarker = null;
-    }
-  }
-
-  function bindNativeBtn() {
-    if (nativeBtn) { return; }
-    nativeBtn = findNativeRulerBtn();
-    if (!nativeBtn) { return; }
-    nativeBtn.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      ev.stopPropagation();
-      if (active) {
-        active = false;
-        cancelPending();
-      } else {
-        active = true;
-        cancelPending();
-      }
-      renderUI();
-    }, true);
-    renderUI();
-  }
-
-  clearBtn.onclick = function () {
-    cancelPending();
-    rulers.forEach(function (r) { group.removeLayer(r.sub); });
-    rulers = [];
-    renderUI();
-  };
-
-  map.on('click', function (ev) {
-    if (!active || !ev || !ev.latlng) { return; }
-    L.DomEvent.stopPropagation(ev);
-
-    var color = colors[rulers.length % colors.length];
-    if (!pendingStart) {
-      pendingStart = ev.latlng;
-      tempMarker = L.marker(pendingStart, {
-        icon: makeDot(color, String(rulers.length + 1)),
-        interactive: false
-      }).addTo(group);
-      renderUI();
-      return;
-    }
-
-    var a = pendingStart;
-    var b = ev.latlng;
-    cancelPending();
-
-    var dx = b.lng - a.lng;
-    var dz = b.lat - a.lat;
-    var distMeters = Math.sqrt(dx * dx + dz * dz);
-    var distLabel = formatDist(distMeters);
-    var azLabel = bearingText(a, b);
-    var num = String(rulers.length + 1);
-
-    var sub = L.layerGroup().addTo(group);
-    var line = L.polyline([a, b], {
-      color: color,
-      weight: 3,
-      dashArray: '7, 6',
-      interactive: false
-    }).addTo(sub);
-
-    L.marker(a, { icon: makeDot(color, num), interactive: false }).addTo(sub);
-    L.marker(b, { icon: makeDot(color, num), interactive: false }).addTo(sub);
-
-    var mid = L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
-    line.bindTooltip('#' + num + ' · ' + distLabel + ' · ' + azLabel, {
-      permanent: true,
-      direction: 'center',
-      className: 'iz-mid'
-    });
-    L.marker(mid, { opacity: 0, interactive: false }).addTo(sub);
-
-    rulers.push({ sub: sub, color: color, distLabel: distLabel, azLabel: azLabel });
-    active = false;
-    renderUI();
-  });
-
-  panel.appendChild(statusEl);
-  panel.appendChild(listEl);
-  panel.appendChild(clearBtn);
-  document.body.appendChild(panel);
-  bindNativeBtn();
-  setTimeout(bindNativeBtn, 400);
-})();
-// MULTI_RULER_END
 </script>
 </body>
 </html>
